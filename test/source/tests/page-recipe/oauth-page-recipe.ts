@@ -31,7 +31,7 @@ export class OauthPageRecipe extends PageRecipe {
       mockOauthUrl += '&scope=missing_scope';
       await OauthPageRecipe.safeGoto(oauthPage, mockOauthUrl + '&proceed=true');
     } else if (action === 'missing_redirect_scope') {
-      mockOauthUrl += '&redirect_scope=missing_scope';
+      mockOauthUrl += '&redirect_scope=';
       await OauthPageRecipe.safeGoto(oauthPage, mockOauthUrl + '&proceed=true');
     } else if (!login_hint) {
       await OauthPageRecipe.safeGoto(oauthPage, mockOauthUrl + '&login_hint=' + encodeURIComponent(acctEmail) + '&proceed=true');

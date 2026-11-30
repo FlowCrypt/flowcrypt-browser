@@ -228,7 +228,7 @@ export class GoogleOAuth extends OAuth {
       const tokensObj = await GoogleOAuth.googleAuthGetTokens(code);
       const grantedScopes = tokensObj.scope
         ? tokensObj.scope.split(/\s+/).filter(Boolean)
-        : (await GoogleOAuth.getTokenInfo(tokensObj.access_token)).scope.split(/\s+/).filter(Boolean);
+        : ((await GoogleOAuth.getTokenInfo(tokensObj.access_token)).scope ?? '').split(/\s+/).filter(Boolean);
       const scopesToCheck = [
         this.GOOGLE_OAUTH_CONFIG.scopes.compose,
         this.GOOGLE_OAUTH_CONFIG.scopes.modify,
