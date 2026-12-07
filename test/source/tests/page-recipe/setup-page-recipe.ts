@@ -33,7 +33,7 @@ type CreateKeyOpts = {
   selectKeyAlgo?: string;
   skipForPassphrase?: boolean;
   backupPrvKeyToMailbox?: boolean;
-  pageEvaluator?: () => void;
+  pageEvaluator?: () => void | Promise<void>;
 };
 
 export class SetupPageRecipe extends PageRecipe {
@@ -72,7 +72,7 @@ export class SetupPageRecipe extends PageRecipe {
       await settingsPage.waitAndClick('@input-step2bmanualcreate-submit-pubkey'); // uncheck
     }
     if (pageEvaluator !== undefined) {
-      pageEvaluator();
+      await pageEvaluator();
     }
     if (checks.isSavePassphraseHidden !== undefined) {
       expect(await settingsPage.hasClass('@input-step2bmanualcreate-save-passphrase-label', 'hidden')).to.equal(checks.isSavePassphraseHidden);
