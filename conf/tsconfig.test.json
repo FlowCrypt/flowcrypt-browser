@@ -17,7 +17,8 @@
     "skipLibCheck": true,
     "types": ["node", "chrome", "jquery"],
     "paths": {
-      "@openpgp/web-stream-tools": ["../node_modules/@openpgp/web-stream-tools/lib/types/index.d.ts", "../build/generic-extension-wip/lib/streams_common.js"]
+      "@openpgp/web-stream-tools": ["../node_modules/@openpgp/web-stream-tools/lib/types/index.d.ts", "../build/generic-extension-wip/lib/streams_common.js"],
+      "node-forge": ["../extension/types/node-forge.d.ts"]
     }
   },
   "files": [
