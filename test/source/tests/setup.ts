@@ -285,7 +285,6 @@ export const defineSetupTests = (testVariant: TestVariant, testWithBrowser: Test
           pageEvaluator: async () => {
             expect(await settingsPage.isChecked('@input-email-alias-submit_pubkey-flowcryptcompatibilitygmailcom')).to.equal(false); // unchecked by default
             await settingsPage.clickIfPresent('@input-email-alias-submit_pubkey-flowcryptcompatibilitygmailcom'); // include by the user (simulated)
-            await settingsPage.waitAndClick('@input-step2bmanualcreate-create-and-save');
           },
         });
         expect(t.context.mockApi!.configProvider?.config.attester?.pubkeyLookup?.[acct]).not.to.be.an('undefined');
@@ -2683,7 +2682,7 @@ AN8G3r5Htj8olot+jm9mIa5XLXWzMNUZgg==
         // eslint-disable-next-line no-null/no-null
         await settingsPage.setLocalStorage(`cryptup_${emailKeyIndex(acct, 'custom_idp_token_refresh')}`, null);
         const gmailPage = await openMockGmailPage(t, browser, acct, true);
-        await gmailPage.waitAndClick('@action-secure-compose');
+        // Gmail shows the reconnect prompt when it checks Enterprise Server credentials on startup.
         const oauthPopup = await browser.newPageTriggeredBy(t, () => gmailPage.waitAndClick('@action-reconnect-custom-idp-account'));
         await OauthPageRecipe.customIdp(t, oauthPopup);
         // after successful reauth, check if connection is successful
