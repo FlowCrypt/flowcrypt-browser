@@ -1,28 +1,55 @@
+
 name: Auto merge
 
+# Approves Dependabot PRs and enables auto-merge (squash) on them. GitHub then
+# merges a PR once the required checks and branch protection rules pass.
+#
+# Security:
+# - pull_request_target runs in the context of the base branch with access to
+#   repository secrets, so a PR can't change this workflow. Never check out or
+#   run code from the PR here: the jobs only call the GitHub API with gh.
+# - Since 2026-12-02 GitHub blocks pull_request_target in public repositories
+#   unless an Actions event policy allows it. The policy must allow it only for
+#   this workflow file.
+# - FLOWCRYPT_ROBOT_ACCESS_TOKEN is used for PR approval and auto-merge.
+# - The approval is bound to the head commit from the event, and auto-merge
+#   is enabled only if the PR head still matches it. These checks run once:
+#   auto-merge stays enabled after a later push by a user with write access.
+#   The master branch protection must dismiss stale approvals on new commits
+#   and require a fresh review.
+
 on:
-  pull_request:
+  pull_request_target:
     types:
       - opened
       - synchronize
+      - reopened
+
+permissions: {}
 
 jobs:
   dependabot:
     name: Approve and enable auto-merge
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' && github.repository == 'FlowCrypt/flowcrypt-browser'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
+    timeout-minutes: 5
+    # The PR must be opened by Dependabot from a branch of this repository,
+    # and the event (open or push) must come from Dependabot too. A push by
+    # anyone else to a Dependabot branch is not approved automatically.
+    if: >-
+      github.repository == 'FlowCrypt/flowcrypt-browser' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      GH_TOKEN: ${{ secrets.FLOWCRYPT_ROBOT_ACCESS_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: Approve pull request
-        run: gh pr review --approve "$PR_URL"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+      - name: Approve
+        run: >-
+          gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews"
+          -f event=APPROVE -f commit_id="$HEAD_SHA" --silent
 
-      - name: Enable squash auto-merge
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+      - name: Enable auto-merge
+        run: gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
