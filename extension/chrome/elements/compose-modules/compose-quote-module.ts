@@ -23,6 +23,7 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
   public tripleDotSanitizedHtmlContent: { quote: string | undefined; footer: string | undefined } | undefined;
   public messageToReplyOrForward: MessageToReplyOrForward | undefined;
   private decryptedAttachmentSignatures = new Set<string>();
+  private draftHasDecryptedQuote = false;
 
   /**
    * Returns the formatted HTML content for the triple-dot expandable section.
@@ -61,7 +62,17 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
   public clearQuote = () => {
     this.messageToReplyOrForward = undefined;
     this.tripleDotSanitizedHtmlContent = undefined;
+    this.decryptedAttachmentSignatures.clear();
+    this.draftHasDecryptedQuote = false;
     this.view.S.cached('triple_dot').remove();
+  };
+
+  public setDraftDecryptedQuoteProvenance = (hasDecryptedQuote: boolean) => {
+    this.draftHasDecryptedQuote = hasDecryptedQuote;
+  };
+
+  public hasProtectedDecryptedContent = (): boolean => {
+    return !!this.messageToReplyOrForward?.hasEncryptedContent || this.draftHasDecryptedQuote;
   };
 
   public isDecryptedAttachment = (file: File): boolean => {
@@ -289,7 +300,7 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
   });
 
   private shouldIncludeDecryptedContent = (): boolean => {
-    return !this.messageToReplyOrForward?.hasEncryptedContent || this.view.sendBtnModule.popover.choices.encrypt;
+    return !this.hasProtectedDecryptedContent() || this.view.sendBtnModule.popover.choices.encrypt;
   };
 
   private attachmentSignature = (file: File): string => {

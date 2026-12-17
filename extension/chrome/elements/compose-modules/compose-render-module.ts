@@ -107,7 +107,14 @@ export class ComposeRenderModule extends ViewModule<ComposeView> {
         this.view.S.cached('input_subject').val(this.view.replyParams.subject);
       }
     }
-    if (!this.view.draftModule.wasMsgLoadedFromDraft) {
+    if (this.view.draftModule.wasMsgLoadedFromDraft) {
+      if (this.view.replyMsgId) {
+        const headers = await this.view.quoteModule.getReplyHeaders(this.view.replyMsgId);
+        if (headers) {
+          this.setReplyHeaders(headers['message-id'], headers.references);
+        }
+      }
+    } else {
       // if there is a draft, don't attempt to pull quoted content. It's assumed to be already present in the draft
       (async () => {
         // not awaited because can take a long time & blocks rendering
