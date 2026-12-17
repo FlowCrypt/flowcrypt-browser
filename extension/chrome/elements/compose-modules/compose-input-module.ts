@@ -65,7 +65,16 @@ export class ComposeInputModule extends ViewModule<ComposeView> {
   };
 
   public extract = (type: 'text' | 'html', elSel: 'input_text' | 'input_intro', flag?: 'SKIP-ADDONS') => {
-    let html = this.view.S.cached(elSel)[0].innerHTML;
+    let html: string;
+    if (elSel === 'input_text' && !this.view.sendBtnModule.popover.choices.encrypt && this.view.quoteModule.messageToReplyOrForward?.hasEncryptedContent) {
+      const inputClone = this.view.S.cached(elSel)[0].cloneNode(true) as HTMLElement;
+      for (const decryptedQuote of Array.from(inputClone.querySelectorAll('.fc_decrypted_quote'))) {
+        decryptedQuote.remove();
+      }
+      html = inputClone.innerHTML;
+    } else {
+      html = this.view.S.cached(elSel)[0].innerHTML;
+    }
     if (elSel === 'input_text' && flag !== 'SKIP-ADDONS') {
       // skipFooter: true because footer is already rendered in input when user changes sender alias (issue #6135)
       html += this.view.quoteModule.getTripleDotSanitizedFormattedHtmlContent(true);

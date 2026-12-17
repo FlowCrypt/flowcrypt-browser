@@ -1546,6 +1546,113 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
     );
 
     test(
+      'compose - key-mismatch reply omits decrypted quote content',
+      testWithBrowser(async (t, browser) => {
+        const acct = 'flowcrypt.compatibility@gmail.com';
+        const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
+        await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
+        const params =
+          'threadId=15f7f5630573be2d&skipClickPrompt=___cu_true___&ignoreDraft=___cu_true___&replyMsgId=15f7f5630573be2d&disableDraftSaving=___cu_true___&replyPubkeyMismatch=___cu_true___';
+        const replyMismatchPage = await browser.newPage(
+          t,
+          'chrome/elements/compose.htm?account_email=flowcrypt.compatibility%40gmail.com&parent_tab_id=0&debug=___cu_true___&frameId=none&' + params
+        );
+        await replyMismatchPage.waitForSelTestState('ready');
+        await Util.sleep(3);
+        const googleData = await GoogleData.withInitializedData(acct);
+        const sentCountBefore = googleData.searchMessagesBySubject(subject).length;
+        await ComposePageRecipe.sendAndClose(replyMismatchPage);
+        const sentMsgs = googleData.searchMessagesBySubject(subject);
+        expect(sentMsgs.length).to.equal(sentCountBefore + 1);
+        const sentText = Buf.fromBase64UrlStr(sentMsgs[sentMsgs.length - 1].payload!.body!.data!).toUtfStr();
+        expect(sentText).to.include('I was not able to read your encrypted message because it was encrypted for a wrong key.');
+        expect(sentText).to.not.include('The International DUBLIN Literary Award');
+      })
+    );
+
+    test(
+      'compose - plain reply omits decrypted quoted content when encryption disabled',
+      testWithBrowser(async (t, browser) => {
+        const acct = 'flowcrypt.compatibility@gmail.com';
+        const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
+        await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
+        const appendUrl = 'threadId=15f7f5630573be2d&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2d';
+        const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
+          appendUrl,
+          hasReplyPrompt: true,
+        });
+        await composePage.waitAndClick('@encrypted-reply', { delay: 1 });
+        await Util.sleep(3);
+        await composePage.type('@input-body', 'Plain reply text');
+        await ComposePageRecipe.setPopoverToggle(composePage, 'encrypt', false);
+        const googleData = await GoogleData.withInitializedData(acct);
+        const sentCountBefore = googleData.searchMessagesBySubject(subject).length;
+        await ComposePageRecipe.sendAndClose(composePage);
+        const sentMsgs = googleData.searchMessagesBySubject(subject);
+        expect(sentMsgs.length).to.equal(sentCountBefore + 1);
+        const sentText = Buf.fromBase64UrlStr(sentMsgs[sentMsgs.length - 1].payload!.body!.data!).toUtfStr();
+        expect(sentText).to.include('Plain reply text');
+        expect(sentText).to.not.include('The International DUBLIN Literary Award');
+      })
+    );
+
+    test(
+      'compose - plain reply omits expanded decrypted quoted content when encryption disabled',
+      testWithBrowser(async (t, browser) => {
+        const acct = 'flowcrypt.compatibility@gmail.com';
+        const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
+        await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
+        const appendUrl = 'threadId=15f7f5630573be2d&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2d';
+        const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
+          appendUrl,
+          hasReplyPrompt: true,
+        });
+        await composePage.waitAndClick('@encrypted-reply', { delay: 1 });
+        await composePage.type('@input-body', 'Expanded reply text');
+        await clickTripleDotAndExpectQuoteToLoad(composePage, 'The International DUBLIN Literary Award');
+        await ComposePageRecipe.setPopoverToggle(composePage, 'encrypt', false);
+        const googleData = await GoogleData.withInitializedData(acct);
+        const sentCountBefore = googleData.searchMessagesBySubject(subject).length;
+        await ComposePageRecipe.sendAndClose(composePage);
+        const sentMsgs = googleData.searchMessagesBySubject(subject);
+        expect(sentMsgs.length).to.equal(sentCountBefore + 1);
+        const sentText = Buf.fromBase64UrlStr(sentMsgs[sentMsgs.length - 1].payload!.body!.data!).toUtfStr();
+        expect(sentText).to.include('Expanded reply text');
+        expect(sentText).to.not.include('The International DUBLIN Literary Award');
+      })
+    );
+
+    test(
+      'compose - plain forward omits decrypted quote and attachment when encryption disabled',
+      testWithBrowser(async (t, browser) => {
+        const acct = 'flowcrypt.compatibility@gmail.com';
+        const subject = 'Check attachment after switch to forward';
+        await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
+        const appendUrl = 'threadId=18625ff9e8642033&skipClickPrompt=___cu_false___&replyMsgId=18625ff9e8642033';
+        const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
+          appendUrl,
+          hasReplyPrompt: true,
+        });
+        await composePage.waitAndClick('@action-forward');
+        await composePage.waitForContent('.qq-upload-file', 'test.txt');
+        await ComposePageRecipe.fillRecipients(composePage, { to: 'human@flowcrypt.com' });
+        await composePage.type('@input-body', 'Plain forward text');
+        await ComposePageRecipe.setPopoverToggle(composePage, 'encrypt', false);
+        const googleData = await GoogleData.withInitializedData(acct);
+        const sentCountBefore = googleData.searchMessagesBySubject(subject).length;
+        await ComposePageRecipe.sendAndClose(composePage);
+        const sentMsgs = googleData.searchMessagesBySubject(subject);
+        expect(sentMsgs.length).to.equal(sentCountBefore + 1);
+        const sentMsg = sentMsgs[sentMsgs.length - 1];
+        const sentText = Buf.fromBase64UrlStr(sentMsg.payload!.body!.data!).toUtfStr();
+        expect(sentText).to.include('Plain forward text');
+        expect(sentText).to.not.include('---------- Forwarded message ---------');
+        const sentAttachmentNames = (sentMsg.payload!.parts ?? []).map(part => part.filename);
+        expect(sentAttachmentNames).to.not.include('test.txt');
+      })
+    );
+
+    test(
       'compose - reply all - TO/CC/BCC when replying all',
       testWithBrowser(async (t, browser) => {
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');

@@ -489,6 +489,10 @@ export class TestBySubjectStrategyContext {
       this.strategy = new SaveMessageInStorageStrategy();
     } else if (subject.includes('Test Sending Encrypted PGP/MIME Message')) {
       this.strategy = new PgpEncryptedMessageWithoutAttachmentTestStrategy();
+    } else if (subject.includes('standard encrypted message from FlowCrypt Chrome Extension')) {
+      this.strategy = new SaveMessageInStorageStrategy();
+    } else if (subject.includes('Check attachment after switch to forward')) {
+      this.strategy = new SaveMessageInStorageStrategy();
     } else if (subject.includes('Message With Test Text')) {
       this.strategy = new SaveMessageInStorageStrategy();
     } else if (subject.includes('PWD encrypted message after reconnect account')) {

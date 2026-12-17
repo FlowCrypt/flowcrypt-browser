@@ -49,6 +49,7 @@ export type MessageToReplyOrForwardHeaders = {
 export type MessageToReplyOrForward = {
   headers: MessageToReplyOrForwardHeaders;
   isOnlySigned?: boolean;
+  hasEncryptedContent?: boolean;
   text?: string;
   decryptedFiles: File[];
 };
