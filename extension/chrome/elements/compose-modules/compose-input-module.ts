@@ -2,7 +2,7 @@
 
 'use strict';
 
-import { NewMsgData, ValidRecipientElement } from './compose-types.js';
+import { FC_DECRYPTED_QUOTE_END_TOKEN, FC_DECRYPTED_QUOTE_START_TOKEN, NewMsgData, ValidRecipientElement } from './compose-types.js';
 import Squire from 'squire-rte';
 
 import { Catch } from '../../../js/common/platform/catch.js';
@@ -64,14 +64,25 @@ export class ComposeInputModule extends ViewModule<ComposeView> {
     this.view.draftModule.setLastDraftBody(this.squire.getHTML());
   };
 
-  public extract = (type: 'text' | 'html', elSel: 'input_text' | 'input_intro', flag?: 'SKIP-ADDONS') => {
-    let html = this.view.S.cached(elSel)[0].innerHTML;
+  public extract = (type: 'text' | 'html', elSel: 'input_text' | 'input_intro', flag?: 'SKIP-ADDONS', forDraft = false) => {
+    const hasProtectedContent = this.view.quoteModule.hasProtectedDecryptedContent();
+    let html: string;
+    if (elSel === 'input_text' && !this.view.sendBtnModule.popover.choices.encrypt && hasProtectedContent) {
+      const inputClone = this.view.S.cached(elSel)[0].cloneNode(true) as HTMLElement;
+      this.removeDecryptedQuotes(inputClone);
+      html = inputClone.innerHTML;
+    } else {
+      html = this.view.S.cached(elSel)[0].innerHTML;
+    }
     if (elSel === 'input_text' && flag !== 'SKIP-ADDONS') {
       // skipFooter: true because footer is already rendered in input when user changes sender alias (issue #6135)
       html += this.view.quoteModule.getTripleDotSanitizedFormattedHtmlContent(true);
     }
     if (type === 'html') {
       return Xss.htmlSanitizeKeepBasicTags(html, 'IMG-KEEP');
+    }
+    if (forDraft && elSel === 'input_text' && hasProtectedContent) {
+      html = this.markDecryptedQuotesForPlainDraft(html);
     }
     return Xss.htmlUnescape(Xss.htmlSanitizeAndStripAllTags(html, '\n', false));
   };
@@ -83,10 +94,10 @@ export class ComposeInputModule extends ViewModule<ComposeView> {
       .map(el => $(el).text().trim());
   };
 
-  public extractAll = async (): Promise<NewMsgData> => {
+  public extractAll = async (forDraft = false): Promise<NewMsgData> => {
     const recipients = this.mapRecipients(this.view.recipientsModule.getValidRecipients());
     const subject = this.view.isReplyBox && this.view.replyParams ? this.view.replyParams.subject : String($('#input_subject').val() || '');
-    const plaintext = this.extract('text', 'input_text');
+    const plaintext = this.extract('text', 'input_text', undefined, forDraft);
     const plainhtml = this.extract('html', 'input_text');
     const password = this.view.S.cached('input_password').val();
     const pwd = typeof password === 'string' && password ? password : undefined;
@@ -130,9 +141,53 @@ export class ComposeInputModule extends ViewModule<ComposeView> {
     this.scrollIntoView();
     this.handleRTL();
     if (squireHtml) {
-      const processedHtml = removeExistingLinks ? Xss.htmlSanitizeAndStripAllTags(squireHtml, '<br>', false) : squireHtml;
+      const processedHtml = removeExistingLinks ? this.stripFormattingPreservingDecryptedQuote(squireHtml) : squireHtml;
       this.squire.setHTML(processedHtml);
     }
+  };
+
+  private removeDecryptedQuotes = (container: HTMLElement) => {
+    for (const decryptedQuote of Array.from(container.querySelectorAll('.fc_decrypted_quote'))) {
+      decryptedQuote.remove();
+    }
+  };
+
+  private markDecryptedQuotesForPlainDraft = (html: string): string => {
+    const container = document.createElement('div');
+    Xss.setElementContentDANGEROUSLY(container, Xss.htmlSanitizeKeepBasicTags(html, 'IMG-TO-PLAIN-TEXT')); // xss-sanitized
+    for (const decryptedQuote of Array.from(container.querySelectorAll('.fc_decrypted_quote'))) {
+      const content = Xss.htmlSanitizeAndStripAllTags(decryptedQuote.innerHTML, '\n', false);
+      const marked = document.createElement('div');
+      const lines = `${FC_DECRYPTED_QUOTE_START_TOKEN}${content}${FC_DECRYPTED_QUOTE_END_TOKEN}`.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        if (i > 0) {
+          marked.appendChild(document.createElement('br'));
+        }
+        marked.appendChild(document.createTextNode(lines[i]));
+      }
+      decryptedQuote.parentNode?.insertBefore(marked, decryptedQuote); // xss-safe-value
+      decryptedQuote.remove();
+    }
+    return container.innerHTML;
+  };
+
+  private stripFormattingPreservingDecryptedQuote = (html: string): string => {
+    const container = document.createElement('div');
+    Xss.setElementContentDANGEROUSLY(container, Xss.htmlSanitizeKeepBasicTags(html, 'IMG-TO-PLAIN-TEXT')); // xss-sanitized
+    const tokenPrefix = Str.sloppyRandom(10);
+    const decryptedQuotes: string[] = [];
+    for (const decryptedQuote of Array.from(container.querySelectorAll('.fc_decrypted_quote'))) {
+      const token = `FC_DECRYPTED_QUOTE_${tokenPrefix}_${decryptedQuotes.length}_`;
+      decryptedQuotes.push(Xss.htmlSanitizeAndStripAllTags(decryptedQuote.innerHTML, '<br>', false));
+      decryptedQuote.parentNode?.insertBefore(container.ownerDocument.createTextNode(token), decryptedQuote); // xss-safe-value
+      decryptedQuote.remove();
+    }
+    let processed = Xss.htmlSanitizeAndStripAllTags(container.innerHTML, '<br>', false);
+    for (let i = 0; i < decryptedQuotes.length; i++) {
+      const token = `FC_DECRYPTED_QUOTE_${tokenPrefix}_${i}_`;
+      processed = processed.replace(token, `<div class="fc_decrypted_quote">${decryptedQuotes[i]}</div>`);
+    }
+    return processed;
   };
 
   private handlePaste = () => {

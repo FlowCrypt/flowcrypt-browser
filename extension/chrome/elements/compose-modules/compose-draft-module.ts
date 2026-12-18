@@ -22,6 +22,7 @@ import { Xss } from '../../../js/common/platform/xss.js';
 import { ViewModule } from '../../../js/common/view-module.js';
 import { ComposeView } from '../compose.js';
 import { EncryptedMsgMailFormatter } from './formatters/encrypted-mail-msg-formatter.js';
+import { FC_DECRYPTED_QUOTE_END_TOKEN, FC_DECRYPTED_QUOTE_START_TOKEN } from './compose-types.js';
 
 export class ComposeDraftModule extends ViewModule<ComposeView> {
   public wasMsgLoadedFromDraft = false;
@@ -131,7 +132,7 @@ export class ComposeDraftModule extends ViewModule<ComposeView> {
     if (this.hasBodyChanged(this.view.inputModule.squire.getHTML()) || this.hasSubjectChanged(String(this.view.S.cached('input_subject').val())) || forceSave) {
       this.currentlySavingDraft = true;
       try {
-        const msgData = await this.view.inputModule.extractAll();
+        const msgData = await this.view.inputModule.extractAll(true);
         const { pubkeys } = await this.view.storageModule.collectSingleFamilyKeys([], msgData.from.email, true);
         msgData.pwd = undefined; // not needed for drafts
         const sendable = await new EncryptedMsgMailFormatter(this.view, true).sendableNonPwdMsg(msgData, pubkeys);
@@ -343,8 +344,18 @@ export class ComposeDraftModule extends ViewModule<ComposeView> {
     if (isRichText) {
       this.view.sendBtnModule.popover.toggleItemTick($('.action-toggle-richtext-sending-option'), 'richtext', true);
     }
-    this.view.inputModule.inputTextHtmlSetSafely(Str.with(sanitizedContent));
+    const draftContent = this.restoreDraftDecryptedQuoteMarkers(Str.with(sanitizedContent));
+    this.view.quoteModule.setDraftDecryptedQuoteProvenance(draftContent.hasDecryptedQuote);
+    this.view.inputModule.inputTextHtmlSetSafely(draftContent.html);
     this.view.inputModule.squire.focus();
+  };
+
+  private restoreDraftDecryptedQuoteMarkers = (content: string): { html: string; hasDecryptedQuote: boolean } => {
+    if (!content.includes(FC_DECRYPTED_QUOTE_START_TOKEN) || !content.includes(FC_DECRYPTED_QUOTE_END_TOKEN)) {
+      return { html: content, hasDecryptedQuote: content.includes('fc_decrypted_quote') };
+    }
+    const html = content.split(FC_DECRYPTED_QUOTE_START_TOKEN).join('<div class="fc_decrypted_quote">').split(FC_DECRYPTED_QUOTE_END_TOKEN).join('</div>');
+    return { html, hasDecryptedQuote: true };
   };
 
   private hasBodyChanged = (msgBody: string) => {
