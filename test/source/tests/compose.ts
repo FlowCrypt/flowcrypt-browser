@@ -1559,6 +1559,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         );
         await replyMismatchPage.waitForSelTestState('ready');
         await Util.sleep(3);
+        await replyMismatchPage.waitAll('.qq-upload-file');
         const googleData = await GoogleData.withInitializedData(acct);
         const sentCountBefore = googleData.searchMessagesBySubject(subject).length;
         await ComposePageRecipe.sendAndClose(replyMismatchPage);
