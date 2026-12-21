@@ -8,6 +8,7 @@ const ROOT_DIR = process.cwd();
 const OUTPUT_DIRECTORY = path.resolve(ROOT_DIR, './build/generic-extension-wip');
 const SOURCE_DIRECTORY = path.resolve(ROOT_DIR, './extension');
 const BUILD_DIRECTORY = path.resolve(ROOT_DIR, './build');
+const NATIVE_TSC = 'node ./node_modules/@typescript/native/bin/tsc';
 
 // Helper: execute a command in a specified directory.
 const runCmd = (cmd, cwdName = 'default') => {
@@ -53,7 +54,7 @@ const synchronizeFiles = async destDir => {
  * @param {string} buildInfo Path to the TypeScript build info file
  */
 const buildTS = (useOurCompiler, config, incremental = false, buildInfo = '') => {
-  const compiler = useOurCompiler ? `node ${path.join(BUILD_DIRECTORY, 'tooling/tsc-compiler')}` : 'npx tsc';
+  const compiler = useOurCompiler ? `node ${path.join(BUILD_DIRECTORY, 'tooling/tsc-compiler')}` : NATIVE_TSC;
   const incArgs = incremental ? `--incremental --tsBuildInfoFile ${buildInfo}` : '';
   return runCmd(`${compiler} --project ${config} ${incArgs}`.trim());
 };
@@ -122,7 +123,7 @@ const main = async () => {
     fs.mkdirSync(BUILD_DIRECTORY, { recursive: true });
   } else {
     fs.rmSync(BUILD_DIRECTORY, { recursive: true, force: true });
-    await runCmd('npx tsc --project ./conf/tsconfig.tooling.json');
+    await runCmd(`${NATIVE_TSC} --project ./conf/tsconfig.tooling.json`);
     fs.mkdirSync(OUTPUT_DIRECTORY, { recursive: true });
   }
 
