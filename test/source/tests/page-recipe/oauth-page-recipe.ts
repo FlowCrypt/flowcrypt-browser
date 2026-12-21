@@ -118,8 +118,7 @@ export class OauthPageRecipe extends PageRecipe {
       }
       if ((await oauthPage.isElementPresent('.F9NWFb')) || (await oauthPage.isElementPresent('.Svhjgc'))) {
         // additional confirmation screen
-        const actionButtons = await oauthPage.target.$$(selectors.googleContinueAuthBtn);
-        await oauthPage.waitForNavigationIfAny(() => actionButtons[actionButtons.length - 1].click());
+        await oauthPage.waitForNavigationIfAny(() => oauthPage.waitAndClick(selectors.googleSignInWithGoogleContinueBtn));
       }
       await oauthPage.waitAny([selectors.googleApproveBtn, selectors.auth0username, ...confirmationButtons]);
       if (await oauthPage.isElementPresent(selectors.auth0username)) {
