@@ -1552,7 +1552,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
         const params =
-          'threadId=15f7f5630573be2d&skipClickPrompt=___cu_true___&ignoreDraft=___cu_true___&replyMsgId=15f7f5630573be2d&disableDraftSaving=___cu_true___&replyPubkeyMismatch=___cu_true___';
+          'threadId=15f7f5630573be2e&skipClickPrompt=___cu_true___&ignoreDraft=___cu_true___&replyMsgId=15f7f5630573be2e&disableDraftSaving=___cu_true___&replyPubkeyMismatch=___cu_true___';
         const replyMismatchPage = await browser.newPage(
           t,
           'chrome/elements/compose.htm?account_email=flowcrypt.compatibility%40gmail.com&parent_tab_id=0&debug=___cu_true___&frameId=none&' + params
@@ -1580,7 +1580,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         const acct = 'flowcrypt.compatibility@gmail.com';
         const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
-        const appendUrl = 'threadId=15f7f5630573be2d&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2d';
+        const appendUrl = 'threadId=15f7f5630573be2e&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2e';
         const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
           appendUrl,
           hasReplyPrompt: true,
@@ -1608,7 +1608,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         const acct = 'flowcrypt.compatibility@gmail.com';
         const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
-        const appendUrl = 'threadId=15f7f5630573be2d&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2d';
+        const appendUrl = 'threadId=15f7f5630573be2e&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2e';
         const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
           appendUrl,
           hasReplyPrompt: true,
@@ -1666,7 +1666,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         const acct = 'flowcrypt.compatibility@gmail.com';
         const subject = 'standard encrypted message from FlowCrypt Chrome Extension';
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
-        const appendUrl = 'threadId=15f7f5630573be2d&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2d';
+        const appendUrl = 'threadId=15f7f5630573be2e&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2e';
         const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
           appendUrl,
           hasReplyPrompt: true,
@@ -1698,7 +1698,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility', {
           google: { draftIdToSave: draftId },
         });
-        const appendUrl = 'threadId=15f7f5630573be2d&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2d';
+        const appendUrl = 'threadId=15f7f5630573be2e&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=15f7f5630573be2e';
         let composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
           appendUrl,
           hasReplyPrompt: true,
