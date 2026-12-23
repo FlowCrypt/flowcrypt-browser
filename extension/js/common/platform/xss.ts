@@ -296,10 +296,14 @@ export class Xss {
         Xss.replaceElementDANGEROUSLY(node, Xss.escape(replacement)); // xss-safe-value
       }
 
-      // Handle links (target and rel attributes)
+      // Handle links (target and rel attributes, and restrict untrusted message links to external http(s))
       if (node.tagName === 'A') {
         node.setAttribute('target', '_blank'); // prevents https://www.owasp.org/index.php/Reverse_Tabnabbing
         node.setAttribute('rel', 'noopener noreferrer');
+        const href = node.getAttribute('href');
+        if (typeof href === 'string' && !Xss.isHttpUrl(href)) {
+          node.removeAttribute('href');
+        }
       }
     });
 
@@ -471,15 +475,21 @@ export class Xss {
     return style.cssText;
   };
 
+  private static isHttpUrl = (href: string): boolean => {
+    try {
+      const url = new URL(href);
+      return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  };
+
   /**
-   * allow href links that have same origin as our extension + cid + inline image
+   * allow relative links used by internal UI + cid + inline image
    */
   private static sanitizeHrefRegexp = () => {
     if (typeof Xss.HREF_REGEX_CACHE === 'undefined') {
-      Xss.HREF_REGEX_CACHE = new RegExp(
-        `^(?:(http|https|cid):|data:image/|${Str.regexEscape(chrome.runtime.getURL('/'))}|[^a-z]|[a-z+.\\-]+(?:[^a-z+.\\-:]|$))`,
-        'i'
-      );
+      Xss.HREF_REGEX_CACHE = new RegExp(`^(?:(http|https|cid):|data:image/|[^a-z]|[a-z+.\\-]+(?:[^a-z+.\\-:]|$))`, 'i');
     }
     return Xss.HREF_REGEX_CACHE;
   };

@@ -60,9 +60,10 @@ View.run(
     };
 
     private renderCallRes = (api: string, variables: Dict<unknown>, result: unknown, error?: unknown) => {
-      const r = `<b>${api} ${JSON.stringify(variables)}</b><pre data-test="container-pre">${JSON.stringify(result, undefined, 2)} (${
-        error ? JSON.stringify(error) : 'no err'
-      })</pre>`;
+      const variablesJson = JSON.stringify(variables) ?? '';
+      const resultJson = JSON.stringify(result, undefined, 2) ?? '';
+      const errorJson = error ? Xss.escape(JSON.stringify(error) ?? '') : 'no err';
+      const r = `<b>${Xss.escape(api)} ${Xss.escape(variablesJson)}</b><pre data-test="container-pre">${Xss.escape(resultJson)} (${errorJson})</pre>`;
       Xss.sanitizeAppend('#content', r);
     };
   }
