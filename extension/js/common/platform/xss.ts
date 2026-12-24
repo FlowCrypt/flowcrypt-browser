@@ -296,10 +296,14 @@ export class Xss {
         Xss.replaceElementDANGEROUSLY(node, Xss.escape(replacement)); // xss-safe-value
       }
 
-      // Handle links (target and rel attributes)
+      // Handle links (target and rel attributes, and restrict untrusted message links to external http(s))
       if (node.tagName === 'A') {
         node.setAttribute('target', '_blank'); // prevents https://www.owasp.org/index.php/Reverse_Tabnabbing
         node.setAttribute('rel', 'noopener noreferrer');
+        const href = node.getAttribute('href');
+        if (typeof href === 'string' && !Xss.isHttpUrl(href)) {
+          node.removeAttribute('href');
+        }
       }
     });
 
@@ -469,6 +473,15 @@ export class Xss {
       }
     }
     return style.cssText;
+  };
+
+  private static isHttpUrl = (href: string): boolean => {
+    try {
+      const url = new URL(href);
+      return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch {
+      return false;
+    }
   };
 
   /**
