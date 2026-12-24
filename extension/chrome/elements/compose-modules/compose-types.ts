@@ -49,6 +49,7 @@ export type MessageToReplyOrForwardHeaders = {
 export type MessageToReplyOrForward = {
   headers: MessageToReplyOrForwardHeaders;
   isOnlySigned?: boolean;
+  hasEncryptedContent?: boolean;
   text?: string;
   decryptedFiles: File[];
 };
@@ -61,6 +62,8 @@ export type CollectKeysResult = {
 };
 
 export type PopoverOpt = 'encrypt' | 'sign' | 'richtext';
+export const FC_DECRYPTED_QUOTE_START_TOKEN = '[[FC_DECRYPTED_QUOTE_START]]';
+export const FC_DECRYPTED_QUOTE_END_TOKEN = '[[FC_DECRYPTED_QUOTE_END]]';
 export type PopoverChoices = { [key in PopoverOpt]: boolean };
 
 export type NewMsgData = {

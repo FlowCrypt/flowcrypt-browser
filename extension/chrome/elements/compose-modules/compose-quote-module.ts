@@ -7,7 +7,7 @@ import { MsgUtil, DecryptErrTypes } from '../../../js/common/core/crypto/pgp/msg
 import { ApiErr } from '../../../js/common/api/shared/api-error.js';
 import { Buf } from '../../../js/common/core/buf.js';
 import { Catch } from '../../../js/common/platform/catch.js';
-import { Mime } from '../../../js/common/core/mime.js';
+import { Mime, MimeContentWithHeaders } from '../../../js/common/core/mime.js';
 import { MsgBlock } from '../../../js/common/core/msg-block.js';
 import { MsgBlockParser } from '../../../js/common/core/msg-block-parser.js';
 import { Str } from '../../../js/common/core/common.js';
@@ -22,6 +22,8 @@ import { Time } from '../../../js/common/browser/time.js';
 export class ComposeQuoteModule extends ViewModule<ComposeView> {
   public tripleDotSanitizedHtmlContent: { quote: string | undefined; footer: string | undefined } | undefined;
   public messageToReplyOrForward: MessageToReplyOrForward | undefined;
+  private decryptedAttachmentSignatures = new Set<string>();
+  private draftHasDecryptedQuote = false;
 
   /**
    * Returns the formatted HTML content for the triple-dot expandable section.
@@ -35,12 +37,46 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
     if (!this.tripleDotSanitizedHtmlContent) {
       return '';
     }
-    const { footer, quote } = this.tripleDotSanitizedHtmlContent;
+    const { footer } = this.tripleDotSanitizedHtmlContent;
+    const quote = this.shouldIncludeDecryptedContent() ? this.tripleDotSanitizedHtmlContent.quote : undefined;
     // When skipFooter is true and there's no quote, return empty to avoid duplicate footer
     if (skipFooter && !quote) {
       return '';
     }
     return '<br />' + (footer || '') + (quote || '');
+  };
+
+  public getReplyHeaders = async (msgId: string): Promise<MessageToReplyOrForward['headers'] | undefined> => {
+    try {
+      const { raw } = await this.view.emailProvider.msgGet(msgId, 'raw');
+      if (!raw) {
+        return;
+      }
+      return this.getMessageHeaders(await Mime.decode(Buf.fromBase64UrlStr(raw)));
+    } catch (e) {
+      ApiErr.reportIfSignificant(e);
+      return;
+    }
+  };
+
+  public clearQuote = () => {
+    this.messageToReplyOrForward = undefined;
+    this.tripleDotSanitizedHtmlContent = undefined;
+    this.decryptedAttachmentSignatures.clear();
+    this.draftHasDecryptedQuote = false;
+    this.view.S.cached('triple_dot').remove();
+  };
+
+  public setDraftDecryptedQuoteProvenance = (hasDecryptedQuote: boolean) => {
+    this.draftHasDecryptedQuote = hasDecryptedQuote;
+  };
+
+  public hasProtectedDecryptedContent = (): boolean => {
+    return !!this.messageToReplyOrForward?.hasEncryptedContent || this.draftHasDecryptedQuote;
+  };
+
+  public isDecryptedAttachment = (file: File): boolean => {
+    return this.decryptedAttachmentSignatures.has(this.attachmentSignature(file));
   };
 
   public addSignatureToInput = async () => {
@@ -66,7 +102,8 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
     }
     const textFooter = await this.view.footerModule.getFooterFromStorage(this.view.senderModule.getSender());
     const sanitizedFooter = textFooter && !this.view.draftModule.wasMsgLoadedFromDraft ? this.view.footerModule.createFooterHtml(textFooter) : undefined;
-    const msgQuote = this.generateHtmlPreviousMsgQuote(method);
+    const rawMsgQuote = this.generateHtmlPreviousMsgQuote(method);
+    const msgQuote = rawMsgQuote && this.messageToReplyOrForward?.hasEncryptedContent ? `<div class="fc_decrypted_quote">${rawMsgQuote}</div>` : rawMsgQuote;
     if (method === 'forward') {
       this.view.S.cached('triple_dot').hide();
       for (const file of this.messageToReplyOrForward?.decryptedFiles ?? []) {
@@ -97,15 +134,7 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
         return;
       }
       const decoded = await Mime.decode(Buf.fromBase64UrlStr(raw));
-      const headers = {
-        subject: decoded.subject,
-        date: decoded.headers.date as string,
-        from: decoded.from,
-        to: decoded.to,
-        cc: decoded.cc,
-        references: (decoded.headers.references as string) || '',
-        'message-id': (decoded.headers['message-id'] as string) || '',
-      };
+      const headers = this.getMessageHeaders(decoded);
       const message = decoded.rawSignedContent ? await Mime.process(Buf.fromUtfStr(decoded.rawSignedContent)) : Mime.processDecoded(decoded);
       const readableBlockTypes = ['encryptedMsg', 'plainText', 'plainHtml', 'signedMsg'];
       const decryptedBlockTypes = ['decryptedHtml'];
@@ -157,6 +186,9 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
           }
           if (attachmentMeta) {
             const file = new File([attachmentMeta.content], attachmentMeta.filename || '');
+            if (block.type !== 'plainAttachment') {
+              this.decryptedAttachmentSignatures.add(this.attachmentSignature(file));
+            }
             decryptedFiles.push(file);
           }
         } else {
@@ -167,6 +199,7 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
         headers,
         text: decryptedAndFormatedContent.join('\n'),
         isOnlySigned: Mime.isOnlySigned(decoded.rawSignedContent, message.blocks),
+        hasEncryptedContent: message.blocks.some(block => ['encryptedMsg', 'encryptedAttachment'].includes(block.type)),
         decryptedFiles,
       };
     } catch (e) {
@@ -254,6 +287,24 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
     this.view.draftModule.setLastDraftBody(inputEl.html());
     this.tripleDotSanitizedHtmlContent = undefined;
     this.view.sizeModule.resizeComposeBox();
+  };
+
+  private getMessageHeaders = (decoded: MimeContentWithHeaders): MessageToReplyOrForward['headers'] => ({
+    subject: decoded.subject,
+    date: decoded.headers.date as string,
+    from: decoded.from,
+    to: decoded.to,
+    cc: decoded.cc,
+    references: (decoded.headers.references as string) || '',
+    'message-id': (decoded.headers['message-id'] as string) || '',
+  });
+
+  private shouldIncludeDecryptedContent = (): boolean => {
+    return !this.hasProtectedDecryptedContent() || this.view.sendBtnModule.popover.choices.encrypt;
+  };
+
+  private attachmentSignature = (file: File): string => {
+    return `${file.name}\u0000${file.size}\u0000${file.type}`;
   };
 
   private setQuoteLoaderProgress = (percentOrString: string | number | undefined): void => {

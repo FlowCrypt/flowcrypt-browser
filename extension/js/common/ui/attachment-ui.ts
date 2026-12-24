@@ -30,13 +30,22 @@ export class AttachmentUI {
   private templatePath = '/chrome/elements/shared/attach.template.htm';
   private getLimits: () => Promise<AttachmentLimits>;
   private attachedFiles: Dict<File> = {};
+  private uploaderReady: Promise<void>;
+  private uploaderReadyResolve!: () => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private uploader: any = undefined;
   private callbacks: AttachmentUICallbacks = {};
 
   public constructor(getLimits: () => Promise<AttachmentLimits>) {
     this.getLimits = getLimits;
+    this.uploaderReady = new Promise(resolve => {
+      this.uploaderReadyResolve = resolve;
+    });
   }
+
+  public waitUntilUploaderReady = async (): Promise<void> => {
+    await this.uploaderReady;
+  };
 
   public initAttachmentDialog = (elId: string, btnId: string, callbacks: AttachmentUICallbacks = {}) => {
     this.callbacks = callbacks;
@@ -58,6 +67,7 @@ export class AttachmentUI {
       };
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
       this.uploader = new qq.FineUploader(config);
+      this.uploaderReadyResolve();
       this.setInputAttributes();
     });
   };
@@ -87,9 +97,12 @@ export class AttachmentUI {
     });
   };
 
-  public collectAttachments = async () => {
+  public collectAttachments = async (includeFile?: (file: File) => boolean) => {
     const attachments: Attachment[] = [];
     for (const uploadFileId of Object.keys(this.attachedFiles)) {
+      if (includeFile && !includeFile(this.attachedFiles[uploadFileId])) {
+        continue;
+      }
       attachments.push(await this.collectAttachment(uploadFileId));
     }
     return attachments;
