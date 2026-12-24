@@ -263,7 +263,7 @@ BROWSER_UNIT_TEST_NAME(`Xss.htmlSanitizeKeepBasicTags rejects encoded logout ima
   return 'pass';
 })();
 
-BROWSER_UNIT_TEST_NAME(`Xss.htmlSanitizeKeepBasicTags keeps only http(s) links in message HTML`);
+BROWSER_UNIT_TEST_NAME(`Xss keeps only http(s) links in message HTML while preserving extension UI links and images`);
 (async () => {
   const extensionId = chrome.runtime.id;
   const externalHref = 'https://example.com/external';
@@ -288,6 +288,18 @@ BROWSER_UNIT_TEST_NAME(`Xss.htmlSanitizeKeepBasicTags keeps only http(s) links i
     if (hrefFor(label)) {
       throw Error(`${label} link was not stripped from message HTML: ${container.innerHTML}`);
     }
+  }
+  const retryHtml = Xss.htmlSanitize(`<div>${Ui.retryLink()}</div>`);
+  const retryContainer = document.createElement('div');
+  retryContainer.innerHTML = retryHtml;
+  if (!retryContainer.querySelector('a')?.getAttribute('href')) {
+    throw Error(`retry link href was stripped from internal UI: ${retryHtml}`);
+  }
+  const spinnerHtml = Xss.htmlSanitize(Ui.spinner('green'));
+  const spinnerContainer = document.createElement('div');
+  spinnerContainer.innerHTML = spinnerHtml;
+  if (!spinnerContainer.querySelector('img')?.getAttribute('src')) {
+    throw Error(`spinner image src was stripped from internal UI: ${spinnerHtml}`);
   }
   return 'pass';
 })();

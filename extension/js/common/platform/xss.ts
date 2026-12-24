@@ -485,11 +485,14 @@ export class Xss {
   };
 
   /**
-   * allow relative links used by internal UI + cid + inline image
+   * allow href links that have same origin as our extension + cid + inline image
    */
   private static sanitizeHrefRegexp = () => {
     if (typeof Xss.HREF_REGEX_CACHE === 'undefined') {
-      Xss.HREF_REGEX_CACHE = new RegExp(`^(?:(http|https|cid):|data:image/|[^a-z]|[a-z+.\\-]+(?:[^a-z+.\\-:]|$))`, 'i');
+      Xss.HREF_REGEX_CACHE = new RegExp(
+        `^(?:(http|https|cid):|data:image/|${Str.regexEscape(chrome.runtime.getURL('/'))}|[^a-z]|[a-z+.\\-]+(?:[^a-z+.\\-:]|$))`,
+        'i'
+      );
     }
     return Xss.HREF_REGEX_CACHE;
   };
