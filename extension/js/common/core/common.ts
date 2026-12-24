@@ -120,7 +120,7 @@ export class Str {
       } else if (ch === '<') {
         angleStart = i;
         angleEnd = -1;
-      } else if (ch === '>' && angleStart !== -1) {
+      } else if (ch === '>' && angleStart !== -1 && angleEnd === -1) {
         angleEnd = i;
       }
     }

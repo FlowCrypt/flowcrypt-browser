@@ -117,6 +117,12 @@ export const defineUnitNodeTests = (testVariant: TestVariant) => {
       t.is(parsed.email, undefined);
     });
 
+    test(`[unit][Str.parseEmail] ignores greater-than text after mailbox address`, t => {
+      const parsed = Str.parseEmail(`Relay <relay@example.com> -> team`);
+      t.is(parsed.email, 'relay@example.com');
+      t.is(parsed.name, 'Relay');
+    });
+
     test(`[unit][Str.parseEmail] preserves plain and named mailbox parsing`, t => {
       t.is(Str.parseEmail('person@example.com').email, 'person@example.com');
       t.is(Str.parseEmail('person@example.com').name, undefined);
