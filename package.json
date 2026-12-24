@@ -58,7 +58,8 @@
     "linkifyjs": "4.4.0",
     "node-forge": "1.4.5",
     "squire-rte": "2.4.11",
-    "sweetalert2": "11.26.28"
+    "sweetalert2": "11.26.28",
+    "web-streams-polyfill": "3.3.3"
   },
   "scripts": {
     "build": "npm run symlink-core && node ./scripts/build.js",

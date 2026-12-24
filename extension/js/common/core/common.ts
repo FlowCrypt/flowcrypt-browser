@@ -91,13 +91,46 @@ export class Str {
   public static parseEmail = (full: string, flag: 'VALIDATE' | 'DO-NOT-VALIDATE' = 'VALIDATE'): ParsedEmail => {
     let email: string | undefined;
     let name: string | undefined;
-    if (full.includes('<') && full.includes('>')) {
+    let angleStart = -1;
+    let angleEnd = -1;
+    let inQuotes = false;
+    let commentDepth = 0;
+    let escaped = false;
+    // Ignore angle brackets inside quoted display names and comments
+    for (let i = 0; i < full.length; i++) {
+      const ch = full[i];
+      if (escaped) {
+        escaped = false;
+      } else if ((inQuotes || commentDepth > 0) && ch === '\\') {
+        escaped = true;
+      } else if (commentDepth > 0) {
+        if (ch === '(') {
+          commentDepth++;
+        } else if (ch === ')') {
+          commentDepth--;
+        }
+      } else if (inQuotes) {
+        if (ch === '"') {
+          inQuotes = false;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === '(') {
+        commentDepth = 1;
+      } else if (ch === '<') {
+        angleStart = i;
+        angleEnd = -1;
+      } else if (ch === '>' && angleStart !== -1 && angleEnd === -1) {
+        angleEnd = i;
+      }
+    }
+    if (angleStart !== -1 && angleEnd > angleStart) {
       email = full
-        .substring(full.indexOf('<') + 1, full.indexOf('>'))
+        .slice(angleStart + 1, angleEnd)
         .replace(/["']/g, '')
         .trim()
         .toLowerCase();
-      name = full.substring(0, full.indexOf('<')).replace(/["']/g, '').trim();
+      name = full.slice(0, angleStart).replace(/["']/g, '').trim();
     } else {
       email = full.replace(/["']/g, '').trim().toLowerCase();
     }
