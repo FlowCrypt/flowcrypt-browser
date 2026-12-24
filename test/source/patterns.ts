@@ -127,6 +127,16 @@ for (const buildType of ['chrome-consumer', 'chrome-enterprise', 'thunderbird-co
     console.error(`Missing content_scripts declaration for the extension in ${buildType}/manifest.json`);
     errsFound++;
   }
+  if (buildType === 'firefox-consumer') {
+    const js = extensionContentScript?.js ?? [];
+    const fixIndex = js.indexOf('/lib/streams-firefox-fix.js');
+    const polyfillIndex = js.indexOf('/lib/web-streams-polyfill.min.js');
+    const openpgpIndex = js.indexOf('/lib/openpgp.js');
+    if (!(fixIndex >= 0 && polyfillIndex === fixIndex + 1 && openpgpIndex > polyfillIndex)) {
+      console.error(`${buildType}/manifest.json must load streams-firefox-fix.js and web-streams-polyfill.min.js before openpgp.js`);
+      errsFound++;
+    }
+  }
 }
 
 if (errsFound) {
