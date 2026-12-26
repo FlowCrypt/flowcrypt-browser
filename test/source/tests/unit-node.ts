@@ -1431,6 +1431,61 @@ jLwe8W9IMt765T5x5oux9MmPDXF05xHfm4qfH/BMO3a802x5u2gJjJjuknrFdgXY
       const result = await OpenPGPKey.verify(repeated, [{ pubkey, revoked: false }]);
       expect(result.error).to.include('too many signatures');
       expect(result.isErrFatal).to.equal(true);
+      expect(result.content?.toUtfStr()).to.equal('cleartext signed message');
+      expect(result.signerLongids.length).to.equal(1);
+      t.pass();
+    });
+
+    test('[unit][OpenPGPKey.verify] accepts message at signature count limit', async t => {
+      const literal = Buf.fromUtfStr('signature count limit');
+      const { armored, pubkey } = await buildRepeatedSignatureMessage(rsaPrimaryKeyAndSubkeyBothHavePrivateKey, '1234', literal, 10);
+      const prepared = await PgpArmor.cryptoMsgPrepareForDecrypt(armored);
+      if (!prepared.isCleartext) {
+        throw new Error('expected signed-only message');
+      }
+      const result = await OpenPGPKey.verify(prepared.message, [{ pubkey, revoked: false }]);
+      expect(result.error).to.be.undefined;
+      expect(result.match).to.be.true;
+      t.pass();
+    });
+
+    test('[unit][OpenPGPKey.verify] counts canonical line endings in cleartext hash budget', async t => {
+      const encryptedPrv = await opgp.readKey({ armoredKey: rsaPrimaryKeyAndSubkeyBothHavePrivateKey });
+      if (!encryptedPrv.isPrivate()) {
+        throw new Error('expected private key');
+      }
+      const prv = await opgp.decryptKey({ privateKey: encryptedPrv, passphrase: '1234' });
+      const signed = await opgp.sign({
+        message: await opgp.createCleartextMessage({ text: 'small message' }),
+        signingKeys: [prv],
+        format: 'object',
+      });
+      const signature = (signed as unknown as { signature: OpenPGP.Signature }).signature;
+      const repeatedPackets = new opgp.PacketList<OpenPGP.SignaturePacket>();
+      repeatedPackets.push(signature.packets[0]);
+      repeatedPackets.push(signature.packets[0]);
+      const cleartextMessageCtor = opgp.CleartextMessage as unknown as new (text: string, signature: OpenPGP.Signature) => OpenPGP.CleartextMessage;
+      const text = `${'\n'.repeat(17 * 1024 * 1024 - 1)}a`;
+      const repeated = new cleartextMessageCtor(text, new opgp.Signature(repeatedPackets));
+      const pubkey = await KeyUtil.asPublicKey(await KeyUtil.parse(rsaPrimaryKeyAndSubkeyBothHavePrivateKey));
+      const result = await OpenPGPKey.verify(repeated, [{ pubkey, revoked: false }]);
+      expect(result.error).to.include('too large');
+      expect(result.content?.length).to.equal(text.length);
+      t.pass();
+    });
+
+    test('[unit][OpenPGPKey.verify] rejects streamed literal data in verification work check', t => {
+      const fakeMessage = {
+        unwrapCompressed: () => ({
+          packets: {
+            filterByTag: (tag: enums.packet) => (tag === opgp.enums.packet.signature ? [{}] : []),
+          },
+          getLiteralData: () => new ReadableStream(),
+        }),
+      };
+      // @ts-expect-error - accessing private method with a minimal streamed message stub
+      const error = OpenPGPKey.verifyWorkLimitError(fakeMessage);
+      expect(error).to.include('Streamed');
       t.pass();
     });
 
