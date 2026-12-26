@@ -95,6 +95,43 @@ export const defineUnitNodeTests = (testVariant: TestVariant) => {
       t.not(emailKeyIndex('a!1@b.com', 'keys'), emailKeyIndex('aȑ@b.com', 'keys'));
       t.pass();
     });
+    test(`[unit][Str.parseEmail] uses trailing mailbox address when quoted display name contains an address`, t => {
+      const parsed = Str.parseEmail(`"Signer <signer@example.com>" <relay@example.com>`);
+      t.is(parsed.email, 'relay@example.com');
+      t.is(parsed.name, 'Signer <signer@example.com>');
+    });
+
+    test(`[unit][Str.parseEmail] ignores angle addresses inside comments`, t => {
+      const parsed = Str.parseEmail(`Relay <relay@example.com> (signer <signer@example.com>)`);
+      t.is(parsed.email, 'relay@example.com');
+      t.is(parsed.name, 'Relay');
+    });
+
+    test(`[unit][Str.parseEmail] handles escaped quotes in display name before address`, t => {
+      const parsed = Str.parseEmail(`"Signer \\"<signer@example.com>\\"" <relay@example.com>`);
+      t.is(parsed.email, 'relay@example.com');
+    });
+
+    test(`[unit][Str.parseEmail] rejects invalid mailbox address after quoted display name`, t => {
+      const parsed = Str.parseEmail(`"Signer <signer@example.com>" <not-an-email>`);
+      t.is(parsed.email, undefined);
+    });
+
+    test(`[unit][Str.parseEmail] ignores greater-than text after mailbox address`, t => {
+      const parsed = Str.parseEmail(`Relay <relay@example.com> -> team`);
+      t.is(parsed.email, 'relay@example.com');
+      t.is(parsed.name, 'Relay');
+    });
+
+    test(`[unit][Str.parseEmail] preserves plain and named mailbox parsing`, t => {
+      t.is(Str.parseEmail('person@example.com').email, 'person@example.com');
+      t.is(Str.parseEmail('person@example.com').name, undefined);
+      const named = Str.parseEmail('Display Name <person@example.com>');
+      t.is(named.email, 'person@example.com');
+      t.is(named.name, 'Display Name');
+      t.is(Str.parseEmail('relay', 'DO-NOT-VALIDATE').email, 'relay');
+    });
+
     test(`[unit][KeyUtil.parse] throw if parse methods expecting exactly one key find more than one`, async t => {
       const unarmoredKeys = Buffer.from([
         ...(await PgpArmor.dearmor(testConstants.flowcryptcompatibilityPublicKey7FDE685548AEA788)).data,
