@@ -24,6 +24,8 @@ import { ENVELOPED_DATA_OID, SmimeKey } from '../core/crypto/smime/smime-key';
 import { Str, checkValidURL, emailKeyIndex } from '../core/common';
 import { PgpPwd } from '../core/crypto/pgp/pgp-password';
 import type { enums } from 'openpgp';
+import type * as OpenPGP from 'openpgp';
+import * as Stream from '@openpgp/web-stream-tools';
 
 use(chaiAsPromised);
 
@@ -1353,6 +1355,101 @@ jLwe8W9IMt765T5x5oux9MmPDXF05xHfm4qfH/BMO3a802x5u2gJjJjuknrFdgXY
       const result = await MsgUtil.decryptMessage({ kisWithPp: [], msgPwd: passphrase, encryptedData, verificationPubs: [] });
       expect(result.success).to.equal(true);
       expect((result as DecryptSuccess).content.toUtfStr()).to.equal(data.toUtfStr());
+      t.pass();
+    });
+
+    const buildRepeatedSignatureMessage = async (armoredPrivateKey: string, passphrase: string, literal: Uint8Array, copies: number) => {
+      const encryptedPrv = await opgp.readKey({ armoredKey: armoredPrivateKey });
+      if (!encryptedPrv.isPrivate()) {
+        throw new Error('expected private key');
+      }
+      const prv = await opgp.decryptKey({ privateKey: encryptedPrv, passphrase });
+      const signed = await (await opgp.createMessage({ binary: literal })).sign([prv]);
+      const ops = signed.packets.filterByTag(opgp.enums.packet.onePassSignature)[0];
+      const literalPacket = signed.packets.filterByTag(opgp.enums.packet.literalData)[0];
+      const signature = signed.packets.filterByTag(opgp.enums.packet.signature)[0];
+      const repeatedPackets = new opgp.PacketList();
+      for (let i = 0; i < copies; i++) {
+        repeatedPackets.push(ops);
+      }
+      repeatedPackets.push(literalPacket);
+      for (let i = 0; i < copies; i++) {
+        repeatedPackets.push(signature);
+      }
+      const compressed = (new opgp.Message(repeatedPackets) as CompressibleMessage).compress(opgp.enums.compression.zlib);
+      const armored = opgp.armor(opgp.enums.armor.message, await Stream.readToEnd(compressed.write()));
+      const pubkey = await KeyUtil.asPublicKey(await KeyUtil.parse(armoredPrivateKey));
+      return { armored, pubkey };
+    };
+
+    test('[unit][OpenPGPKey.verify] rejects repeated signature packets in signed-only message', async t => {
+      const literal = Buf.fromUtfStr('signed-only message');
+      const { armored, pubkey } = await buildRepeatedSignatureMessage(rsaPrimaryKeyAndSubkeyBothHavePrivateKey, '1234', literal, 11);
+      const prepared = await PgpArmor.cryptoMsgPrepareForDecrypt(armored);
+      if (!prepared.isCleartext) {
+        throw new Error('expected signed-only message');
+      }
+      const result = await OpenPGPKey.verify(prepared.message, [{ pubkey, revoked: false }]);
+      expect(result.error).to.include('too many signatures');
+      expect(result.isErrFatal).to.equal(true);
+      expect(result.match).to.be.null;
+      t.pass();
+    });
+
+    test('[unit][OpenPGPKey.verify] rejects message exceeding signature verification hash budget', async t => {
+      const literal = new Uint8Array(8 * 1024 * 1024).fill(65);
+      const { armored, pubkey } = await buildRepeatedSignatureMessage(rsaPrimaryKeyAndSubkeyBothHavePrivateKey, '1234', literal, 9);
+      const prepared = await PgpArmor.cryptoMsgPrepareForDecrypt(armored);
+      if (!prepared.isCleartext) {
+        throw new Error('expected signed-only message');
+      }
+      const result = await OpenPGPKey.verify(prepared.message, [{ pubkey, revoked: false }]);
+      expect(result.error).to.include('too large');
+      expect(result.isErrFatal).to.equal(true);
+      t.pass();
+    });
+
+    test('[unit][OpenPGPKey.verify] rejects repeated signature packets in cleartext message', async t => {
+      const encryptedPrv = await opgp.readKey({ armoredKey: rsaPrimaryKeyAndSubkeyBothHavePrivateKey });
+      if (!encryptedPrv.isPrivate()) {
+        throw new Error('expected private key');
+      }
+      const prv = await opgp.decryptKey({ privateKey: encryptedPrv, passphrase: '1234' });
+      const signed = await opgp.sign({
+        message: await opgp.createCleartextMessage({ text: 'cleartext signed message' }),
+        signingKeys: [prv],
+        format: 'object',
+      });
+      const signature = (signed as unknown as { signature: OpenPGP.Signature }).signature;
+      const repeatedPackets = new opgp.PacketList<OpenPGP.SignaturePacket>();
+      for (let i = 0; i < 11; i++) {
+        repeatedPackets.push(signature.packets[0]);
+      }
+      const cleartextMessageCtor = opgp.CleartextMessage as unknown as new (text: string, signature: OpenPGP.Signature) => OpenPGP.CleartextMessage;
+      const repeated = new cleartextMessageCtor(signed.getText(), new opgp.Signature(repeatedPackets));
+      const pubkey = await KeyUtil.asPublicKey(await KeyUtil.parse(rsaPrimaryKeyAndSubkeyBothHavePrivateKey));
+      const result = await OpenPGPKey.verify(repeated, [{ pubkey, revoked: false }]);
+      expect(result.error).to.include('too many signatures');
+      expect(result.isErrFatal).to.equal(true);
+      t.pass();
+    });
+
+    test('[unit][MsgUtil.verifyDetached] rejects repeated signature packets in detached signature', async t => {
+      const prv = await KeyUtil.parse(rsaPrimaryKeyAndSubkeyBothHavePrivateKey);
+      await KeyUtil.decrypt(prv, '1234');
+      const plaintext = 'detached signature message';
+      const sigText = await MsgUtil.sign(prv, plaintext, true);
+      const parsedSignature = await opgp.readSignature({ armoredSignature: sigText });
+      const repeatedPackets = new opgp.PacketList<OpenPGP.SignaturePacket>();
+      for (let i = 0; i < 11; i++) {
+        repeatedPackets.push(parsedSignature.packets[0]);
+      }
+      const repeatedSigText = new opgp.Signature(repeatedPackets).armor();
+      const pubkey = KeyUtil.armor(await KeyUtil.asPublicKey(prv));
+      const result = await MsgUtil.verifyDetached({ plaintext, sigText: repeatedSigText, verificationPubs: [pubkey] });
+      expect(result.error).to.include('too many signatures');
+      expect(result.isErrFatal).to.equal(true);
+      expect(result.match).to.be.null;
       t.pass();
     });
 

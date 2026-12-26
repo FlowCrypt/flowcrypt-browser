@@ -21,6 +21,9 @@ export class OpenPGPKey {
   private static paramCountByAlgo: { [key: number]: { pub: number; priv: number } };
 
   private static readonly noKeyFlags = 0;
+  private static readonly MAX_SIGNATURES_PER_MESSAGE = 10;
+  // OpenPGP.js eagerly re-hashes the signed data for every signature packet before rejecting bad ones.
+  private static readonly MAX_SIGNATURE_VERIFY_BYTES = 64 * 1024 * 1024;
 
   public static parse = async (text: string): Promise<Key> => {
     const keys = await OpenPGPKey.parseMany(text);
@@ -503,6 +506,12 @@ export class OpenPGPKey {
       signerLongids: [],
       suppliedLongids: validKeys.map(x => x.allIds.map(fp => OpenPGPKey.fingerprintToLongid(fp))).reduce((a, b) => a.concat(b), []),
     };
+    const verifyWorkLimitError = OpenPGPKey.verifyWorkLimitError(msg);
+    if (verifyWorkLimitError) {
+      verifyRes.error = verifyWorkLimitError;
+      verifyRes.isErrFatal = true;
+      return verifyRes;
+    }
     const opgpKeys = await Promise.all(validKeys.map(x => OpenPGPKey.extractExternalLibraryObjFromKey(x)));
     // todo: expired?
     try {
@@ -543,6 +552,29 @@ export class OpenPGPKey {
       }
     }
     return verifyRes;
+  }
+
+  private static verifyWorkLimitError(msg: OpenpgpMsgOrCleartext): string | undefined {
+    let signatureCount: number;
+    let signedSize: number;
+    if (msg instanceof opgp.CleartextMessage) {
+      const signaturePackets = (msg as unknown as { signature: OpenPGP.Signature }).signature.packets;
+      signatureCount = signaturePackets.filterByTag(opgp.enums.packet.signature).length;
+      signedSize = Buf.fromUtfStr(msg.getText()).length;
+    } else {
+      const unwrapped = msg.unwrapCompressed();
+      const signaturePackets = unwrapped.packets.filterByTag(opgp.enums.packet.signature);
+      const onePassPackets = unwrapped.packets.filterByTag(opgp.enums.packet.onePassSignature);
+      signatureCount = Math.max(signaturePackets.length, onePassPackets.length);
+      signedSize = unwrapped.getLiteralData()?.length ?? 0;
+    }
+    if (signatureCount > OpenPGPKey.MAX_SIGNATURES_PER_MESSAGE) {
+      return 'Message contains too many signatures';
+    }
+    if (signatureCount * signedSize > OpenPGPKey.MAX_SIGNATURE_VERIFY_BYTES) {
+      return 'Message content is too large to verify signatures';
+    }
+    return undefined;
   }
 
   private static getExpirationAsDateOrUndefined(expirationTime: Date | typeof Infinity | null) {
