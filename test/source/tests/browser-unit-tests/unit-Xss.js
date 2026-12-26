@@ -262,3 +262,83 @@ BROWSER_UNIT_TEST_NAME(`Xss.htmlSanitizeKeepBasicTags rejects encoded logout ima
   }
   return 'pass';
 })();
+
+BROWSER_UNIT_TEST_NAME(`Xss keeps only http(s) links in message HTML while preserving extension UI links and images`);
+(async () => {
+  const extensionId = chrome.runtime.id;
+  const externalHref = 'https://example.com/external';
+  const dirty = [
+    `<p>`,
+    `<a href="${externalHref}">external</a>`,
+    `<a href="chrome-extension://${extensionId}/chrome/settings/modules/change_passphrase.htm">extension</a>`,
+    `<a href="/chrome/settings/modules/change_passphrase.htm">root-relative</a>`,
+    `<a href="//example.com/scheme-relative">scheme-relative</a>`,
+    `</p>`,
+  ].join('');
+  const container = document.createElement('div');
+  container.innerHTML = Xss.htmlSanitizeKeepBasicTags(dirty, 'IMG-KEEP');
+  const hrefFor = label => {
+    const link = Array.from(container.querySelectorAll('a')).find(a => a.textContent === label);
+    return link ? link.getAttribute('href') : undefined;
+  };
+  if (hrefFor('external') !== externalHref) {
+    throw Error(`safe external link was not retained: ${container.innerHTML}`);
+  }
+  for (const label of ['extension', 'root-relative', 'scheme-relative']) {
+    if (hrefFor(label)) {
+      throw Error(`${label} link was not stripped from message HTML: ${container.innerHTML}`);
+    }
+  }
+  const retryHtml = Xss.htmlSanitize(`<div>${Ui.retryLink()}</div>`);
+  const retryContainer = document.createElement('div');
+  retryContainer.innerHTML = retryHtml;
+  if (!retryContainer.querySelector('a')?.getAttribute('href')) {
+    throw Error(`retry link href was stripped from internal UI: ${retryHtml}`);
+  }
+  const spinnerHtml = Xss.htmlSanitize(Ui.spinner('green'));
+  const spinnerContainer = document.createElement('div');
+  spinnerContainer.innerHTML = spinnerHtml;
+  if (!spinnerContainer.querySelector('img')?.getAttribute('src')) {
+    throw Error(`spinner image src was stripped from internal UI: ${spinnerHtml}`);
+  }
+  return 'pass';
+})();
+
+BROWSER_UNIT_TEST_NAME(`debug API page escapes URL query param instead of rendering HTML`);
+(async () => {
+  const acctEmail = `<h2>diagnostic-marker</h2><button>action</button>`;
+  const iframe = document.createElement('iframe');
+  const loaded = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Timed out waiting for debug API page')), 5000);
+    const check = () => {
+      const doc = iframe.contentDocument;
+      if (doc?.querySelector('#content [data-test="container-pre"]')) {
+        clearTimeout(timeout);
+        resolve();
+        return;
+      }
+      setTimeout(check, 50);
+    };
+    iframe.addEventListener('load', check, { once: true });
+  });
+  iframe.src = chrome.runtime.getURL(
+    `chrome/settings/modules/debug_api.htm?acctEmail=${encodeURIComponent(acctEmail)}&which=local_store`
+  );
+  document.body.appendChild(iframe);
+  try {
+    await loaded;
+    const content = iframe.contentDocument.getElementById('content');
+    if (!content) {
+      throw Error('debug API page content container missing');
+    }
+    if (content.querySelector('h2, button')) {
+      throw Error(`debug API page rendered query param as HTML: ${content.innerHTML}`);
+    }
+    if (!content.textContent.includes(acctEmail)) {
+      throw Error(`debug API page did not display escaped query param: ${content.textContent}`);
+    }
+  } finally {
+    iframe.remove();
+  }
+  return 'pass';
+})();
