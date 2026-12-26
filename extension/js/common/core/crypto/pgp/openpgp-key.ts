@@ -21,6 +21,9 @@ export class OpenPGPKey {
   private static paramCountByAlgo: { [key: number]: { pub: number; priv: number } };
 
   private static readonly noKeyFlags = 0;
+  private static readonly MAX_SIGNATURES_PER_MESSAGE = 10;
+  // OpenPGP.js eagerly re-hashes the signed data for every signature packet before rejecting bad ones.
+  private static readonly MAX_SIGNATURE_VERIFY_BYTES = 64 * 1024 * 1024;
 
   public static parse = async (text: string): Promise<Key> => {
     const keys = await OpenPGPKey.parseMany(text);
@@ -512,6 +515,13 @@ export class OpenPGPKey {
         // encrypted message
         verifyRes.content = typeof text === 'string' ? Buf.fromUtfStr(text) : Buf.fromUint8(text);
       }
+      verifyRes.signerLongids = Value.arr.unique(signerLongids);
+      const verifyWorkLimitError = OpenPGPKey.verifyWorkLimitError(msg);
+      if (verifyWorkLimitError) {
+        verifyRes.error = verifyWorkLimitError;
+        verifyRes.isErrFatal = true;
+        return verifyRes;
+      }
       // is there an intersection?
       if (signerLongids.some(longid => verifyRes.suppliedLongids.includes(longid))) {
         const verifications = await msg.verify(opgpKeys);
@@ -522,7 +532,6 @@ export class OpenPGPKey {
         // .. so for now #wontfix unless a reasonable usecase surfaces
         verifyRes.match = verifications.length > 0;
       }
-      verifyRes.signerLongids = Value.arr.unique(signerLongids);
     } catch (verifyErr) {
       verifyRes.match = null; // eslint-disable-line no-null/no-null
       if (verifyErr instanceof Error && verifyErr.message === 'Can only verify message with one literal data packet.') {
@@ -543,6 +552,34 @@ export class OpenPGPKey {
       }
     }
     return verifyRes;
+  }
+
+  private static verifyWorkLimitError(msg: OpenpgpMsgOrCleartext): string | undefined {
+    let signatureCount: number;
+    let signedSize: number;
+    if (msg instanceof opgp.CleartextMessage) {
+      const signaturePackets = (msg as unknown as { signature: OpenPGP.Signature }).signature.packets;
+      signatureCount = signaturePackets.filterByTag(opgp.enums.packet.signature).length;
+      const canonicalText = (msg as unknown as { text?: string }).text ?? msg.getText();
+      signedSize = Buf.fromUtfStr(canonicalText).length;
+    } else {
+      const unwrapped = msg.unwrapCompressed();
+      const signaturePackets = unwrapped.packets.filterByTag(opgp.enums.packet.signature);
+      const onePassPackets = unwrapped.packets.filterByTag(opgp.enums.packet.onePassSignature);
+      signatureCount = Math.max(signaturePackets.length, onePassPackets.length);
+      const literalData = unwrapped.getLiteralData();
+      if (literalData && !(literalData instanceof Uint8Array)) {
+        return 'Streamed messages cannot be verified safely';
+      }
+      signedSize = literalData?.length ?? 0;
+    }
+    if (signatureCount > OpenPGPKey.MAX_SIGNATURES_PER_MESSAGE) {
+      return 'Message contains too many signatures';
+    }
+    if (signatureCount * signedSize > OpenPGPKey.MAX_SIGNATURE_VERIFY_BYTES) {
+      return 'Message content is too large to verify signatures';
+    }
+    return undefined;
   }
 
   private static getExpirationAsDateOrUndefined(expirationTime: Date | typeof Infinity | null) {
