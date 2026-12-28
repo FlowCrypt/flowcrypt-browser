@@ -31,7 +31,7 @@
     "globals": "17.15.1",
     "husky": "9.1.7",
     "lint-staged": "17.7.1",
-    "mailparser": "3.15.10",
+    "mailparser": "3.15.15",
     "openpgp": "6.3.3",
     "pdfjs-dist": "6.5.438",
     "postcss-html": "2.0.1",
@@ -43,7 +43,7 @@
     "typescript": "npm:@typescript/typescript6@^6.0.3",
     "typescript-eslint": "8.77.0",
     "web-ext": "10.10.0",
-    "webpack-cli": "7.3.4"
+    "webpack-cli": "8.0.0"
   },
   "dependencies": {
     "@flowcrypt/fine-uploader": "5.16.4",
@@ -52,13 +52,13 @@
     "@zxcvbn-ts/language-en": "4.1.2",
     "bootstrap": "5.3.9",
     "dompurify": "3.5.2",
-    "filesize": "11.0.40",
+    "filesize": "11.0.41",
     "jquery": "4.1.0",
     "linkify-html": "4.4.0",
     "linkifyjs": "4.4.0",
-    "node-forge": "1.4.5",
+    "node-forge": "1.5.0",
     "squire-rte": "2.4.11",
-    "sweetalert2": "11.26.29"
+    "sweetalert2": "11.26.40"
   },
   "scripts": {
     "build": "npm run symlink-core && node ./scripts/build.js",
