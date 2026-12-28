@@ -2377,7 +2377,7 @@ AN8G3r5Htj8olot+jm9mIa5XLXWzMNUZgg==
           },
         });
         const port = t.context.urls?.port;
-        const acct = `user@standardsubdomainfes.localhost:${port}`; // added port to trick extension into calling the mock
+        const acct = 'user@standardsubdomainfes.localhost';
         const settingsPage = await BrowserRecipe.openSettingsLoginApprove(t, browser, acct);
         await SetupPageRecipe.manualEnter(
           settingsPage,
@@ -2674,7 +2674,7 @@ AN8G3r5Htj8olot+jm9mIa5XLXWzMNUZgg==
             clientConfiguration: getKeyManagerAutogenRules(port!),
           },
         });
-        const acct = `user@standardsubdomainfes.localhost:${port}`;
+        const acct = 'user@standardsubdomainfes.localhost';
         const settingsPage = await BrowserRecipe.openSettingsLoginApprove(t, browser, acct, true);
         await SetupPageRecipe.autoSetupWithEKM(settingsPage);
         // Set invalid token to custom idp token and check if correct custom idp auth popup appears

@@ -112,7 +112,7 @@ export const getMockCustomerUrlFesEndpoints = (config: FesConfig | undefined): H
         }
         authenticate(req, isCustomIDPUsed);
         const bodyStr = typeof body === 'string' ? body : JSON.stringify(body);
-        expect(bodyStr).to.match(messageIdRegex(port));
+        expect(bodyStr).to.match(messageIdRegex);
         return {};
       }
       throw new HttpClientErr('Not Found', 404);
@@ -146,7 +146,7 @@ export const getMockCustomerUrlFesEndpoints = (config: FesConfig | undefined): H
           throw new HttpClientErr(`Test error`, Status.BAD_REQUEST);
         }
         authenticate(req, isCustomIDPUsed);
-        expect(body).to.match(messageIdRegex(port));
+        expect(body).to.match(messageIdRegex);
         return {};
       }
       throw new HttpClientErr('Not Found', 404);

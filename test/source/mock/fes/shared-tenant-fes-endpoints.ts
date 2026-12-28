@@ -220,7 +220,7 @@ export const getMockSharedTenantFesEndpoints = (config: FesConfig | undefined): 
         }
         authenticate(req, 'oidc');
         const bodyStr = typeof body === 'string' ? body : JSON.stringify(body);
-        expect(bodyStr).to.match(messageIdRegexForRequest(req));
+        expect(bodyStr).to.match(messageIdRegex);
         return {};
       }
       throw new HttpClientErr('Not Found', 404);
@@ -258,7 +258,7 @@ export const getMockSharedTenantFesEndpoints = (config: FesConfig | undefined): 
           throw new HttpClientErr(`Test error`, Status.BAD_REQUEST);
         }
         authenticate(req, 'oidc');
-        expect(body).to.match(messageIdRegexForRequest(req));
+        expect(body).to.match(messageIdRegex);
         return {};
       }
       throw new HttpClientErr('Not Found', 404);
@@ -283,5 +283,3 @@ const authenticate = (req: { headers: IncomingHttpHeaders }, type: 'oidc' | 'fes
   }
   return MockJwt.parseEmail(jwt);
 };
-
-const messageIdRegexForRequest = (req: { headers: IncomingHttpHeaders }) => messageIdRegex(parsePort(req));

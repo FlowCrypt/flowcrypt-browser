@@ -13,4 +13,4 @@ export const parsePort = (r: { headers: IncomingHttpHeaders }) => {
   return parseAuthority(r).split(':')[1];
 };
 export const parseResourceId = (url: string) => /\/([a-zA-Z0-9\-_]+)(\?|$)/.exec(url)![1];
-export const messageIdRegex = (port: string) => new RegExp(`{"emailGatewayMessageId":"<(.+)@standardsubdomainfes.localhost:${port}>"}`);
+export const messageIdRegex = /{"emailGatewayMessageId":"<(.+)@standardsubdomainfes\.localhost>"}/;
