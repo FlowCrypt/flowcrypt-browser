@@ -107,10 +107,25 @@ export class ComposeRenderModule extends ViewModule<ComposeView> {
         this.view.S.cached('input_subject').val(this.view.replyParams.subject);
       }
     }
-    if (!this.view.draftModule.wasMsgLoadedFromDraft) {
+    if (this.view.draftModule.wasMsgLoadedFromDraft) {
+      if (this.view.replyMsgId) {
+        const headers = await this.view.quoteModule.getReplyHeaders(this.view.replyMsgId);
+        if (headers) {
+          this.setReplyHeaders(headers['message-id'], headers.references);
+        }
+      }
+    } else {
       // if there is a draft, don't attempt to pull quoted content. It's assumed to be already present in the draft
       (async () => {
         // not awaited because can take a long time & blocks rendering
+        if (this.view.replyPubkeyMismatch) {
+          const headers = await this.view.quoteModule.getReplyHeaders(this.view.replyMsgId);
+          if (headers) {
+            this.setReplyHeaders(headers['message-id'], headers.references);
+          }
+          await this.renderReplyMsgAsReplyPubkeyMismatch();
+          return;
+        }
         await this.view.quoteModule.addTripleDotQuoteExpandFooterAndQuoteBtn(
           this.view.replyMsgId,
           this.responseMethod! // eslint-disable-line @typescript-eslint/no-non-null-assertion
@@ -118,9 +133,7 @@ export class ComposeRenderModule extends ViewModule<ComposeView> {
         if (this.view.quoteModule.messageToReplyOrForward) {
           const msgId = this.view.quoteModule.messageToReplyOrForward.headers['message-id'];
           this.setReplyHeaders(msgId, this.view.quoteModule.messageToReplyOrForward.headers.references);
-          if (this.view.replyPubkeyMismatch) {
-            await this.renderReplyMsgAsReplyPubkeyMismatch();
-          } else if (this.view.quoteModule.messageToReplyOrForward.isOnlySigned) {
+          if (this.view.quoteModule.messageToReplyOrForward.isOnlySigned) {
             this.view.sendBtnModule.popover.toggleItemTick($('.action-toggle-encrypt-sending-option'), 'encrypt', false); // don't encrypt
             this.view.sendBtnModule.popover.toggleItemTick($('.action-toggle-sign-sending-option'), 'sign', true); // do sign
           }
@@ -304,6 +317,7 @@ export class ComposeRenderModule extends ViewModule<ComposeView> {
   };
 
   private renderReplyMsgAsReplyPubkeyMismatch = async () => {
+    this.view.quoteModule.clearQuote();
     this.view.inputModule.inputTextHtmlSetSafely(`Hello,
       <br><br>I was not able to read your encrypted message because it was encrypted for a wrong key.
       <br><br>My current public key is attached below. Please update your records and send me a new encrypted message.
@@ -320,6 +334,7 @@ export class ComposeRenderModule extends ViewModule<ComposeView> {
       return;
     }
     const attachment = Attachment.keyinfoAsPubkeyAttachment(mostUsefulPrv.keyInfo);
+    await this.view.attachmentsModule.attachment.waitUntilUploaderReady();
     this.view.attachmentsModule.attachment.addFile(new File([attachment.getData()], attachment.name));
     this.view.sendBtnModule.popover.toggleItemTick($('.action-toggle-encrypt-sending-option'), 'encrypt', false); // don't encrypt
     this.view.sendBtnModule.popover.toggleItemTick($('.action-toggle-sign-sending-option'), 'sign', false); // don't sign

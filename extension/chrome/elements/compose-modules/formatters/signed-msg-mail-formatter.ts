@@ -15,7 +15,9 @@ import { ContactStore } from '../../../../js/common/platform/store/contact-store
 export class SignedMsgMailFormatter extends BaseMailFormatter {
   public sendableMsg = async (newMsg: NewMsgData, signingPrv: Key): Promise<SendableMsg> => {
     this.view.errModule.debug(`SignedMsgMailFormatter.sendableMsg signing with key: ${signingPrv.id}`);
-    const attachments = this.isDraft ? [] : await this.view.attachmentsModule.attachment.collectAttachments();
+    const attachments = this.isDraft
+      ? []
+      : await this.view.attachmentsModule.attachment.collectAttachments(file => !this.view.quoteModule.isDecryptedAttachment(file));
     if (signingPrv.family === 'x509') {
       // todo: attachments, richtext #4046, #4047
       if (this.isDraft) {

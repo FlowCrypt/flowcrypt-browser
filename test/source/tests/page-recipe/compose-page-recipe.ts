@@ -105,15 +105,15 @@ export class ComposePageRecipe extends PageRecipe {
   }
 
   public static setPopoverToggle = async (composePageOrFrame: Controllable, opt: PopoverOpt, shouldBeTicked: boolean) => {
-    await composePageOrFrame.waitAndClick('@action-show-options-popover');
+    await ComposePageRecipe.clickInDom(composePageOrFrame, '@action-show-options-popover');
     await composePageOrFrame.waitAll('@container-sending-options');
     const isCurrentlyTicked = await composePageOrFrame.isElementPresent(`@icon-toggle-${opt}-tick`);
     if ((!isCurrentlyTicked && shouldBeTicked) || (isCurrentlyTicked && !shouldBeTicked)) {
       // not in desired state
-      await composePageOrFrame.waitAndClick(`@action-toggle-${opt}`); // toggling should set it to desired state
+      await ComposePageRecipe.clickInDom(composePageOrFrame, `@action-toggle-${opt}`); // toggling should set it to desired state
     } else {
       // in desired state
-      await composePageOrFrame.waitAndClick('@input-body'); // close popover
+      await ComposePageRecipe.clickInDom(composePageOrFrame, '@input-body'); // close popover
     }
     await composePageOrFrame.waitTillGone('@container-sending-options');
   };
@@ -217,5 +217,20 @@ export class ComposePageRecipe extends PageRecipe {
     }
     await page.waitTillGone('@dialog-passphrase');
     await passPhraseFrame.waitForDetached();
+  };
+
+  private static clickInDom = async (composePageOrFrame: Controllable, selector: string) => {
+    // avoid Puppeteer actionability checks on absolutely-positioned popovers, they can hang on some CI runners
+    await composePageOrFrame.waitAll(selector);
+    await composePageOrFrame.target.evaluate(
+      cssSelector => {
+        const element = document.querySelector<HTMLElement>(cssSelector);
+        if (!element) {
+          throw new Error(`Element not found: ${cssSelector}`);
+        }
+        element.click();
+      },
+      `[data-test="${selector.slice(1)}"]`
+    );
   };
 }
