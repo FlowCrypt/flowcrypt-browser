@@ -132,7 +132,7 @@ class PwdEncryptedMessageWithFesIdTokenTestStrategy implements ITestMsgStrategy 
   public test = async (parseResult: ParseMsgResult, id: string, port: string) => {
     await check7bitEncodedPgpMimeParts(parseResult, ['flowcrypt.test.key.used.pgp'], true);
     const mimeMsg = parseResult.mimeMsg;
-    const expectedSenderEmail = `user@standardsubdomainfes.localhost:${port}`;
+    const expectedSenderEmail = 'user@standardsubdomainfes.localhost';
     expect(mimeMsg.from!.text).to.equal(`"First Last" <${expectedSenderEmail}>`);
     if (mimeMsg.text?.includes(`http://fes.standardsubdomainfes.localhost:${port}/message/FES-MOCK-MESSAGE-FOR-TO@EXAMPLE.COM-ID`)) {
       expect((mimeMsg.to as AddressObject).text).to.equal('"Mr To" <to@example.com>');
@@ -155,7 +155,7 @@ class PwdEncryptedMessageWithFesIdTokenTestStrategy implements ITestMsgStrategy 
 class PwdEncryptedMessageWithFesPubkeyRecipientInBccTestStrategy implements ITestMsgStrategy {
   public test = async (parseResult: ParseMsgResult, id: string, port: string) => {
     const mimeMsg = parseResult.mimeMsg;
-    const expectedSenderEmail = `user3@standardsubdomainfes.localhost:${port}`;
+    const expectedSenderEmail = 'user3@standardsubdomainfes.localhost';
     expect(mimeMsg.from!.text).to.equal(`"First Last" <${expectedSenderEmail}>`);
     if (mimeMsg.text?.includes(`http://fes.standardsubdomainfes.localhost:${port}/message/FES-MOCK-MESSAGE-FOR-TO@EXAMPLE.COM-ID`)) {
       expect(mimeMsg.text).to.include(`${expectedSenderEmail} has sent you a password-encrypted email`);
@@ -176,16 +176,16 @@ class PwdEncryptedMessageWithFesPubkeyRecipientInBccTestStrategy implements ITes
       expect((mimeMsg.bcc as AddressObject).text).to.equal('flowcrypt.compatibility@gmail.com');
       expect(mimeMsg.cc).to.be.an.undefined;
       expect(mimeMsg.to).to.be.an.undefined;
-      expect((mimeMsg.headers.get('reply-to') as AddressObject).text).to.equal(`"First Last" <user3@standardsubdomainfes.localhost:${port}>, to@example.com`);
+      expect((mimeMsg.headers.get('reply-to') as AddressObject).text).to.equal(`"First Last" <${expectedSenderEmail}>, to@example.com`);
     }
     await new SaveMessageInStorageStrategy().test(parseResult, id);
   };
 }
 
 class PwdEncryptedMessageWithFesReplyBadRequestTestStrategy implements ITestMsgStrategy {
-  public test = async (parseResult: ParseMsgResult, id: string, port: string) => {
+  public test = async (parseResult: ParseMsgResult, id: string) => {
     const mimeMsg = parseResult.mimeMsg;
-    const expectedSenderEmail = `user4@standardsubdomainfes.localhost:${port}`;
+    const expectedSenderEmail = 'user4@standardsubdomainfes.localhost';
     expect(mimeMsg.from!.text).to.equal(`"First Last" <${expectedSenderEmail}>`);
     const to = parsedMailAddressObjectAsArray(mimeMsg.to)
       .concat(parsedMailAddressObjectAsArray(mimeMsg.cc))
@@ -209,7 +209,7 @@ class PwdEncryptedMessageWithFesReplyBadRequestTestStrategy implements ITestMsgS
 class PwdEncryptedMessageWithFesReplyRenderingTestStrategy implements ITestMsgStrategy {
   public test = async (parseResult: ParseMsgResult, id: string, port: string) => {
     const mimeMsg = parseResult.mimeMsg;
-    const expectedSenderEmail = `user2@standardsubdomainfes.localhost:${port}`;
+    const expectedSenderEmail = 'user2@standardsubdomainfes.localhost';
     expect(mimeMsg.from!.text).to.equal(`"First Last" <${expectedSenderEmail}>`);
     if (mimeMsg.text?.includes(`http://fes.standardsubdomainfes.localhost:${port}/message/FES-MOCK-MESSAGE-FOR-SENDER@DOMAIN.COM-ID`)) {
       expect(mimeMsg.text).to.include(`${expectedSenderEmail} has sent you a password-encrypted email`);
@@ -237,9 +237,7 @@ class PwdEncryptedMessageWithFesReplyRenderingTestStrategy implements ITestMsgSt
       expect((mimeMsg.to as AddressObject).text).to.equal('flowcrypt.compatibility@gmail.com, mock.only.pubkey@flowcrypt.com');
       expect(mimeMsg.cc).to.be.an.undefined;
       expect(mimeMsg.bcc).to.be.an.undefined;
-      expect((mimeMsg.headers.get('reply-to') as AddressObject).text).to.equal(
-        `"First Last" <user2@standardsubdomainfes.localhost:${port}>, sender@domain.com, to@example.com`
-      );
+      expect((mimeMsg.headers.get('reply-to') as AddressObject).text).to.equal(`"First Last" <${expectedSenderEmail}>, sender@domain.com, to@example.com`);
     }
     await new SaveMessageInStorageStrategy().test(parseResult, id);
   };

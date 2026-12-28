@@ -162,6 +162,9 @@ const makeMockBuild = (sourceBuildType: string) => {
   const mockBuildType = `${sourceBuildType}-mock`;
   const mockGmailPageHost = `gmail.localhost:${MOCK_PORT}`;
   const mockGmailPage = `https://${mockGmailPageHost}`;
+  // Keep the mock server port out of email addresses so MIME headers contain valid mailboxes.
+  const fesUrl = 'https://fes.${this.domain}';
+  const mockFesPort = `\${this.domain === "standardsubdomainfes.localhost" ? ":${MOCK_PORT}" : ""}`;
   cpSync(buildDir(sourceBuildType), buildDir(mockBuildType), directoryCopyOptions);
   const editor = (code: string) => {
     return code
@@ -172,8 +175,10 @@ const makeMockBuild = (sourceBuildType: string) => {
       .replace(/const (ATTESTER_API_HOST) = [^;]+;/g, `const $1 = 'https://localhost:${MOCK_PORT}/attester/';`)
       .replace(/const (KEYS_OPENPGP_ORG_API_HOST) = [^;]+;/g, `const $1 = 'https://localhost:${MOCK_PORT}/keys-openpgp-org/';`)
       .replace(/const (SHARED_TENANT_API_HOST) = [^;]+;/g, `const $1 = 'https://localhost:${MOCK_PORT}/shared-tenant-fes';`)
+      .replace(fesUrl, fesUrl + mockFesPort)
       .replace(/const (WKD_API_HOST) = '';/g, `const $1 = 'https://localhost:${MOCK_PORT}';`);
   };
+  edit(`${buildDir(mockBuildType)}/js/common/api/account-servers/external-service.js`, editor);
   edit(`${buildDir(mockBuildType)}/js/common/core/const.js`, editor);
   edit(`${buildDir(mockBuildType)}/js/common/platform/catch.js`, editor);
   edit(`${buildDir(mockBuildType)}/js/content_scripts/webmail_bundle.js`, editor);

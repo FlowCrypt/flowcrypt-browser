@@ -3194,7 +3194,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
             clientConfiguration: standardSubDomainFesClientConfiguration,
           },
         });
-        const acct = `user@standardsubdomainfes.localhost:${port}`; // added port to trick extension into calling the mock
+        const acct = 'user@standardsubdomainfes.localhost';
         const settingsPage = await BrowserRecipe.openSettingsLoginApprove(t, browser, acct, true);
         await SetupPageRecipe.manualEnter(
           settingsPage,
@@ -3214,7 +3214,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         });
         await dbPage.close();
         const subject = 'PWD encrypted message with FES - ID TOKEN';
-        const composePage = await ComposePageRecipe.openStandalone(t, browser, `user@standardsubdomainfes.localhost:${port}`);
+        const composePage = await ComposePageRecipe.openStandalone(t, browser, acct);
         await ComposePageRecipe.fillMsg(composePage, { to: 'to@example.com', bcc: 'bcc@example.com' }, subject);
         const fileInput = (await composePage.target.$('input[type=file]'))!;
 
@@ -3257,7 +3257,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
             clientConfiguration: standardSubDomainFesClientConfiguration,
           },
         });
-        const acct = `user2@standardsubdomainfes.localhost:${t.context.urls?.port}`; // added port to trick extension into calling the mock
+        const acct = 'user2@standardsubdomainfes.localhost';
         const settingsPage = await BrowserRecipe.openSettingsLoginApprove(t, browser, acct);
         await SetupPageRecipe.manualEnter(
           settingsPage,
@@ -3350,7 +3350,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
             clientConfiguration: standardSubDomainFesClientConfiguration,
           },
         });
-        const acct = `user3@standardsubdomainfes.localhost:${t.context.urls?.port}`; // added port to trick extension into calling the mock
+        const acct = 'user3@standardsubdomainfes.localhost';
         const settingsPage = await BrowserRecipe.openSettingsLoginApprove(t, browser, acct);
         await SetupPageRecipe.manualEnter(
           settingsPage,
@@ -3383,7 +3383,7 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
             clientConfiguration: standardSubDomainFesClientConfiguration,
           },
         });
-        const acct = `user4@standardsubdomainfes.localhost:${t.context.urls?.port}`; // added port to trick extension into calling the mock
+        const acct = 'user4@standardsubdomainfes.localhost';
         const settingsPage = await BrowserRecipe.openSettingsLoginApprove(t, browser, acct);
         await SetupPageRecipe.manualEnter(
           settingsPage,
@@ -3396,8 +3396,17 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
         const composePage = await ComposePageRecipe.openStandalone(t, browser, acct);
         await ComposePageRecipe.fillMsg(composePage, { to: 'gatewayfailure@example.com' }, subject);
         await composePage.waitAndType('@input-password', 'gO0d-pwd');
-        await composePage.waitAndClick('@action-send', { delay: 1 });
-        await composePage.waitForContent('.ui-toast-title', 'Failed to bind Gateway ID of the message:');
+        // Observe the short-lived toast before sending so it cannot disappear between finding it and reading its text.
+        await Promise.all([
+          composePage.target.waitForFunction(
+            () => {
+              const title = document.querySelector<HTMLElement>('.ui-toast-title');
+              return title?.offsetParent && title.innerText.includes('Failed to bind Gateway ID of the message:');
+            },
+            { polling: 'mutation', timeout: 20_000 }
+          ),
+          composePage.waitAndClick('@action-send', { delay: 1 }),
+        ]);
         await composePage.close();
         expect((await GoogleData.withInitializedData(acct)).searchMessagesBySubject(subject).length).to.equal(expectedNumberOfPassedMessages + 1);
         // this test is using PwdEncryptedMessageWithFesReplyGatewayErrorTestStrategy to check sent result based on subject "PWD encrypted message with FES web portal - a send fails with gateway update error"
