@@ -132,6 +132,20 @@ export const defineUnitNodeTests = (testVariant: TestVariant) => {
       t.is(Str.parseEmail('relay', 'DO-NOT-VALIDATE').email, 'relay');
     });
 
+    test(`[unit][Str.parseEmail] uses first mailbox when multiple addresses are present`, t => {
+      const parsed = Str.parseEmail(`One <one@example.com>, Two <two@example.com>`);
+      t.is(parsed.email, 'one@example.com');
+      t.is(parsed.name, 'One');
+    });
+
+    test(`[unit][Str.splitEmailList] keeps commas inside quoted display names and comments`, t => {
+      const parts = Str.splitEmailList(`"Doe, Jane" <jane@example.com>, Bob (friend, colleague) <bob@example.com>`);
+      t.deepEqual(
+        parts.map(part => Str.parseEmail(part).email),
+        ['jane@example.com', 'bob@example.com']
+      );
+    });
+
     test(`[unit][KeyUtil.parse] throw if parse methods expecting exactly one key find more than one`, async t => {
       const unarmoredKeys = Buffer.from([
         ...(await PgpArmor.dearmor(testConstants.flowcryptcompatibilityPublicKey7FDE685548AEA788)).data,

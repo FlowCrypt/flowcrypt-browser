@@ -178,9 +178,15 @@ export class GmailParser {
           if (internalResults.length >= Attachment.MAX_COUNT_PER_MESSAGE) {
             break;
           }
-          GmailParser.findAttachments(part, internalMsgId, internalResults, {
-            pgpEncryptedIndex: pgpEncrypted ? i : undefined,
-          }, depth + 1);
+          GmailParser.findAttachments(
+            part,
+            internalMsgId,
+            internalResults,
+            {
+              pgpEncryptedIndex: pgpEncrypted ? i : undefined,
+            },
+            depth + 1
+          );
         }
       }
     }
@@ -264,8 +270,7 @@ export class GmailParser {
   private static getAddressesHeader = (gmailMsg: GmailRes.GmailMsg, headerName: RecipientType | 'reply-to') => {
     // todo: keep names in email addresses?
     return Value.arr.unique(
-      (GmailParser.findHeader(gmailMsg, headerName) || '')
-        .split(',')
+      Str.splitEmailList(GmailParser.findHeader(gmailMsg, headerName) || '')
         .map(e => Str.parseEmail(e).email!) // eslint-disable-line @typescript-eslint/no-non-null-assertion
         .filter(e => !!e)
     );
