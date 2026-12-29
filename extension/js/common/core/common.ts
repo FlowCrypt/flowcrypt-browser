@@ -91,13 +91,14 @@ export class Str {
   public static parseEmail = (full: string, flag: 'VALIDATE' | 'DO-NOT-VALIDATE' = 'VALIDATE'): ParsedEmail => {
     let email: string | undefined;
     let name: string | undefined;
-    if (full.includes('<') && full.includes('>')) {
+    const { angleStart, angleEnd } = Str.scanEmailHeader(full);
+    if (angleStart !== -1 && angleEnd > angleStart) {
       email = full
-        .substring(full.indexOf('<') + 1, full.indexOf('>'))
+        .slice(angleStart + 1, angleEnd)
         .replace(/["']/g, '')
         .trim()
         .toLowerCase();
-      name = full.substring(0, full.indexOf('<')).replace(/["']/g, '').trim();
+      name = full.slice(0, angleStart).replace(/["']/g, '').trim();
     } else {
       email = full.replace(/["']/g, '').trim().toLowerCase();
     }
@@ -105,6 +106,18 @@ export class Str {
       email = undefined;
     }
     return { email, name, full };
+  };
+
+  public static splitEmailList = (header: string): string[] => {
+    const { commas } = Str.scanEmailHeader(header);
+    const parts: string[] = [];
+    let start = 0;
+    for (const comma of commas) {
+      parts.push(header.slice(start, comma).trim());
+      start = comma + 1;
+    }
+    parts.push(header.slice(start).trim());
+    return parts.filter(part => !!part);
   };
 
   public static getDomainFromEmailAddress = (emailAddr: string) => {
@@ -317,6 +330,45 @@ export class Str {
 
   public static stripPgpOrGpgExtensionIfPresent = (filename: string) => {
     return filename.replace(/\.(pgp|gpg)$/i, '');
+  };
+
+  // Ignore commas and angle brackets inside quoted display names and comments
+  private static scanEmailHeader = (full: string) => {
+    const commas: number[] = [];
+    let angleStart = -1;
+    let angleEnd = -1;
+    let inQuotes = false;
+    let commentDepth = 0;
+    let escaped = false;
+    for (let i = 0; i < full.length; i++) {
+      const ch = full[i];
+      if (escaped) {
+        escaped = false;
+      } else if ((inQuotes || commentDepth > 0) && ch === '\\') {
+        escaped = true;
+      } else if (commentDepth > 0) {
+        if (ch === '(') {
+          commentDepth++;
+        } else if (ch === ')') {
+          commentDepth--;
+        }
+      } else if (inQuotes) {
+        if (ch === '"') {
+          inQuotes = false;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === '(') {
+        commentDepth = 1;
+      } else if (ch === ',') {
+        commas.push(i);
+      } else if (ch === '<' && angleStart === -1) {
+        angleStart = i;
+      } else if (ch === '>' && angleStart !== -1 && angleEnd === -1) {
+        angleEnd = i;
+      }
+    }
+    return { angleStart, angleEnd, commas };
   };
 
   private static formatEmailWithOptionalNameEx = ({ email, name }: EmailParts, forceBrackets?: boolean): string => {

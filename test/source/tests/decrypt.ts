@@ -20,6 +20,7 @@ import {
 } from '../mock/attester/attester-key-constants';
 import { ConfigurationProvider, HttpClientErr, Status } from '../mock/lib/api';
 import { ControllablePage } from '../browser/controllable';
+import { GmailMsg, GoogleData } from '../mock/google/google-data';
 import { minutes } from './tooling';
 
 export const defineDecryptTests = (testVariant: TestVariant, testWithBrowser: TestWithBrowser) => {
@@ -1310,6 +1311,38 @@ XZ8r4OC6sguP/yozWlkG+7dDxsgKQVBENeG6Lw==
       testWithBrowser(async (t, browser) => {
         const threadId = '1766644f13510f58';
         const { authHdr } = await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'ci.tests.gmail');
+        const dbPage = await browser.newExtensionPage(t, 'chrome/dev/ci_unit_test.htm');
+        await dbPage.page.evaluate(async (pubkey: string) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const key = await (window as any).KeyUtil.parse(pubkey);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (window as any).ContactStore.update(undefined, 'actual.signer@example.com', { pubkey: key });
+        }, testConstants.pubkey2864E326A5BE488A);
+        await dbPage.close();
+        const gmailPage = await browser.newPage(t, `${t.context.urls?.mockGmailUrl()}/${threadId}`, undefined, authHdr);
+        await gmailPage.waitAll('iframe', { timeout: 2 });
+        const pgpBlock = await gmailPage.getFrame(['/chrome/elements/pgp_block.htm'], { sleep: 10, timeout: 20 });
+        const expectedMessage = {
+          content: ['How is my message signed?'],
+          encryption: 'not encrypted',
+          signature: 'could not verify signature: signed by actual.signer@example.com but message is from sender@example.com',
+        };
+        await BrowserRecipe.pgpBlockCheck(t, pgpBlock, expectedMessage);
+      })
+    );
+
+    test(
+      'signature - shows sender/signer mismatch when quoted display name contains signer address',
+      testWithBrowser(async (t, browser) => {
+        const threadId = '1766644f13510f58';
+        const { authHdr } = await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'ci.tests.gmail');
+        const data = await GoogleData.withInitializedData('ci.tests.gmail@flowcrypt.test');
+        const msg = JSON.parse(JSON.stringify(data.getMessage(threadId)!)) as GmailMsg;
+        const fromHeader = msg.payload!.headers!.find(header => header.name.toLowerCase() === 'from')!;
+        fromHeader.value = `"Signer <actual.signer@example.com>" <sender@example.com>`;
+        t.context.mockApi!.configProvider!.config.google = {
+          getMsg: { [threadId]: { full: { msg } } },
+        };
         const dbPage = await browser.newExtensionPage(t, 'chrome/dev/ci_unit_test.htm');
         await dbPage.page.evaluate(async (pubkey: string) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
