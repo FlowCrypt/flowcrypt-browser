@@ -2296,6 +2296,46 @@ export const defineComposeTests = (testVariant: TestVariant, testWithBrowser: Te
     );
 
     test(
+      'compose - forward - encrypted contact page attachment',
+      testWithBrowser(async (t, browser) => {
+        await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
+        const threadId = '18ec484300000001';
+        const s3Url = 'https://flowcrypt.s3.amazonaws.com/attachment/ecp-test-4843.pgp';
+        const attachmentContent = 'encrypted contact page attachment content\n';
+        const compatibilityKey = await KeyUtil.parse(Config.key('flowcrypt.compatibility.1pp1').armored!);
+        const encryptedAttachment = await MsgUtil.encryptMessage({
+          pubkeys: [await KeyUtil.asPublicKey(compatibilityKey)],
+          data: Buf.fromUtfStr(attachmentContent),
+          filename: 'ecp-test.txt',
+          armor: false,
+        });
+        const appendUrl = `threadId=${threadId}&skipClickPrompt=___cu_false___&ignoreDraft=___cu_false___&replyMsgId=${threadId}`;
+        const composePage = await ComposePageRecipe.openStandalone(t, browser, 'compatibility', {
+          appendUrl,
+          hasReplyPrompt: true,
+        });
+        let s3Requests = 0;
+        await composePage.page.setRequestInterception(true);
+        composePage.page.on('request', async request => {
+          if (request.url() === s3Url) {
+            s3Requests++;
+            await request.respond({ status: 200, contentType: 'application/octet-stream', body: Buffer.from(encryptedAttachment.data) });
+          } else {
+            await request.continue();
+          }
+        });
+        await composePage.waitAndClick('@action-forward');
+        await composePage.waitForContent('.qq-upload-file', 'ecp-test.txt');
+        expect(s3Requests).to.equal(1);
+        expect(await composePage.read('@input-body')).to.not.include('cryptup_file');
+        const downloadedFiles = await composePage.awaitDownloadTriggeredByClicking('#attachment_list li');
+        expect(Object.keys(downloadedFiles)).to.deep.equal(['ecp-test.txt']);
+        expect(downloadedFiles['ecp-test.txt'].toString()).to.equal(attachmentContent);
+        await composePage.close();
+      })
+    );
+
+    test(
       'attachments - failed to decrypt',
       testWithBrowser(async (t, browser) => {
         await BrowserRecipe.setupCommonAcctWithAttester(t, browser, 'compatibility');
