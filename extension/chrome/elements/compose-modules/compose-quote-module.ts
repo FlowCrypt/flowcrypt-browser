@@ -4,6 +4,7 @@
 
 import { Bm, BrowserMsg } from '../../../js/common/browser/browser-msg.js';
 import { MsgUtil, DecryptErrTypes } from '../../../js/common/core/crypto/pgp/msg-util.js';
+import { Api } from '../../../js/common/api/shared/api.js';
 import { ApiErr } from '../../../js/common/api/shared/api-error.js';
 import { Buf } from '../../../js/common/core/buf.js';
 import { Catch } from '../../../js/common/platform/catch.js';
@@ -111,7 +112,7 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
       const decryptedBlockTypes = ['decryptedHtml'];
       if (method === 'forward') {
         readableBlockTypes.push(...['encryptedAttachment', 'plainAttachment']);
-        decryptedBlockTypes.push('decryptedAttachment');
+        decryptedBlockTypes.push('decryptedAttachment', 'encryptedAttachmentLink');
       }
       const readableBlocks: MsgBlock[] = [];
       for (const block of message.blocks.filter(b => readableBlockTypes.includes(b.type))) {
@@ -158,6 +159,21 @@ export class ComposeQuoteModule extends ViewModule<ComposeView> {
           if (attachmentMeta) {
             const file = new File([attachmentMeta.content], attachmentMeta.filename || '');
             decryptedFiles.push(file);
+          }
+        } else if (block.type === 'encryptedAttachmentLink' && block.attachmentMeta && 'url' in block.attachmentMeta) {
+          try {
+            const encrypted = await Api.download(block.attachmentMeta.url);
+            const result = await MsgUtil.decryptMessage({
+              kisWithPp: await KeyStore.getAllWithOptionalPassPhrase(this.view.acctEmail),
+              encryptedData: encrypted,
+              verificationPubs: [],
+            });
+            if (result.success) {
+              const filename = result.filename || Str.stripPgpOrGpgExtensionIfPresent(block.attachmentMeta.name || '');
+              decryptedFiles.push(new File([result.content], filename, { type: block.attachmentMeta.type }));
+            }
+          } catch (e) {
+            Catch.reportErr(e);
           }
         } else {
           decryptedAndFormatedContent.push(stringContent);
