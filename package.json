@@ -11,7 +11,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@googleapis/gmail": "22.2.0",
-    "@microsoft/eslint-formatter-sarif": "3.1.0",
+    "eslint-sarif-next": "^0.1.0",
     "@openpgp/web-stream-tools": "0.3.1",
     "@types/chai": "5.2.3",
     "@types/chai-as-promised": "8.0.2",
@@ -79,7 +79,7 @@
     "test_stylelint": "stylelint extension/css/cryptup.css extension/css/settings.css extension/css/webmail.css && stylelint extension/**/*.htm --custom-syntax postcss-html",
     "test_eslint": "eslint .",
     "pretest_eslint_ci": "npm run symlink-core",
-    "test_eslint_ci": "SARIF_ESLINT_IGNORE_SUPPRESSED=true npm run test_eslint -- --format @microsoft/eslint-formatter-sarif --output-file eslint-results.sarif",
+    "test_eslint_ci": "SARIF_ESLINT_IGNORE_SUPPRESSED=true npm run test_eslint -- --format ./node_modules/eslint-sarif-next/dist/index.js --output-file eslint-results.sarif",
     "test_patterns": "node build/test/test/source/patterns.js",
     "test_async_stack": "node build/test/test/source/async-stack.js",
     "test_buf": "npx ava --timeout=3m --verbose --concurrency=10 build/test/test/source/buf.js",
